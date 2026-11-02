@@ -7,4 +7,5 @@ sh scripts/run-robustness.sh
 sh scripts/run-sensitivity.sh
 sh scripts/run-scaling.sh
 sh scripts/run-microbench.sh
+sh scripts/run-calibration.sh
 python scripts/plot.py
