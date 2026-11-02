@@ -232,3 +232,25 @@ func TestSITASeparatesLongPrompts(t *testing.T) {
 		t.Fatalf("with two long replicas a 6k prompt went to %d", d.Backend)
 	}
 }
+
+func TestTwinsStartAtTheFirstDecisionTime(t *testing.T) {
+	f := fleet(t, 2)
+	f.Now = 7.5
+	p, err := New("abyss", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := request(1, f.Now, 2000, nil)
+	d := p.Route(f, r)
+	if d.Action != Dispatch {
+		t.Fatalf("action %v", d.Action)
+	}
+	for _, c := range p.(*Abyss).Predict(f, request(2, f.Now, 2000, nil)) {
+		if c.PredTTFT <= 0 || math.IsNaN(c.Total) {
+			t.Fatalf("backend %d: predicted TTFT %.4f, price %.4f", c.Backend, c.PredTTFT, c.Total)
+		}
+	}
+	if r.PredTTFT <= 0 {
+		t.Fatalf("predicted TTFT %.4f for a request arriving 7.5 s after start", r.PredTTFT)
+	}
+}
