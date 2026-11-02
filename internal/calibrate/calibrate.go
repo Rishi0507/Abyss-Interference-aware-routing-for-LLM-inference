@@ -9,11 +9,14 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"regexp"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/perf"
+	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/prompt"
 )
 
 type Sample struct {
@@ -25,17 +28,20 @@ type Sample struct {
 }
 
 type Options struct {
-	Target        string
-	Model         string
-	PrefillSizes  []int
-	DecodeBatches []int
-	Repeats       int
-	CharsPerToken float64
-	Progress      func(string)
+	Target         string
+	Model          string
+	PrefillSizes   []int
+	DecodeBatches  []int
+	DecodeContexts []int
+	DecodeTokens   int
+	Repeats        int
+	CharsPerToken  float64
+	Progress       func(string)
 }
 
 type Result struct {
 	CharsPerTok float64         `json:"chars_per_token"`
+	KVTokens    int             `json:"kv_tokens,omitempty"`
 	Deployment  perf.Deployment `json:"deployment"`
 	Efficiency  perf.Efficiency `json:"efficiency"`
 	Network     float64         `json:"network_overhead_s"`
@@ -55,23 +61,15 @@ type Row struct {
 var client = &http.Client{Timeout: 5 * time.Minute}
 
 func text(rng *rand.Rand, tokens int, cpt float64) string {
-	n := int(float64(tokens) * cpt)
 	var b bytes.Buffer
-	for b.Len() < n {
-		w := 2 + rng.IntN(7)
-		for i := 0; i < w; i++ {
-			b.WriteByte(byte('a' + rng.IntN(26)))
-		}
-		b.WriteByte(' ')
-	}
-	return b.String()[:n]
+	prompt.Fill(&b, rng.Uint64(), int(float64(tokens)*cpt))
+	return b.String()
 }
 
 type streamResult struct {
 	ttft   float64
-	itl    float64
 	prompt int
-	tokens int
+	stamps []time.Time
 	err    error
 }
 
@@ -135,13 +133,68 @@ func stream(ctx context.Context, opt Options, prompt string, maxTokens int) stre
 	if len(stamps) == 0 {
 		return streamResult{err: fmt.Errorf("no tokens")}
 	}
-	res.tokens = len(stamps)
+	res.stamps = stamps
 	res.ttft = stamps[0].Sub(start).Seconds()
-	if len(stamps) > 20 {
-		skip := len(stamps) / 10
-		res.itl = stamps[len(stamps)-1].Sub(stamps[skip]).Seconds() / float64(len(stamps)-1-skip)
-	}
 	return res
+}
+
+func fullBatchGaps(rs []streamResult) []float64 {
+	var from, to time.Time
+	for i, r := range rs {
+		first, last := r.stamps[0], r.stamps[len(r.stamps)-1]
+		if i == 0 || first.After(from) {
+			from = first
+		}
+		if i == 0 || last.Before(to) {
+			to = last
+		}
+	}
+	var gaps []float64
+	for _, r := range rs {
+		var in []time.Time
+		for _, t := range r.stamps {
+			if !t.Before(from) && !t.After(to) {
+				in = append(in, t)
+			}
+		}
+		if len(in) >= 16 {
+			gaps = append(gaps, in[len(in)-1].Sub(in[0]).Seconds()/float64(len(in)-1))
+		}
+	}
+	return gaps
+}
+
+var cacheInfo = regexp.MustCompile(`^vllm:cache_config_info\{(.*)\}`)
+var label = regexp.MustCompile(`(\w+)="([^"]*)"`)
+
+func KVTokens(ctx context.Context, target string) int {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target+"/metrics", nil)
+	if err != nil {
+		return 0
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0
+	}
+	defer resp.Body.Close()
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		m := cacheInfo.FindStringSubmatch(sc.Text())
+		if m == nil {
+			continue
+		}
+		labels := map[string]int{}
+		for _, kv := range label.FindAllStringSubmatch(m[1], -1) {
+			if v, err := strconv.Atoi(kv[2]); err == nil {
+				labels[kv[1]] = v
+			}
+		}
+		if labels["num_gpu_blocks"] > 0 && labels["block_size"] > 0 {
+			return labels["num_gpu_blocks"] * labels["block_size"]
+		}
+	}
+	return 0
 }
 
 func Measure(ctx context.Context, opt Options) ([]Sample, float64, error) {
@@ -157,6 +210,12 @@ func Measure(ctx context.Context, opt Options) ([]Sample, float64, error) {
 	if len(opt.DecodeBatches) == 0 {
 		opt.DecodeBatches = []int{1, 4, 16, 32}
 	}
+	if len(opt.DecodeContexts) == 0 {
+		opt.DecodeContexts = []int{512}
+	}
+	if opt.DecodeTokens <= 0 {
+		opt.DecodeTokens = 192
+	}
 	rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))
 	say := func(f string, a ...any) {
 		if opt.Progress != nil {
@@ -167,10 +226,12 @@ func Measure(ctx context.Context, opt Options) ([]Sample, float64, error) {
 	if warm.err != nil {
 		return nil, 0, fmt.Errorf("warm-up request failed: %w", warm.err)
 	}
-	probeText := text(rng, 1024, opt.CharsPerToken)
-	if probe := stream(ctx, opt, probeText, 1); probe.err == nil && probe.prompt > 0 {
-		opt.CharsPerToken = float64(len(probeText)) / float64(probe.prompt)
-		say("server reports %.2f characters per token", opt.CharsPerToken)
+	short, long := text(rng, 1024, opt.CharsPerToken), text(rng, 8192, opt.CharsPerToken)
+	ps, pl := stream(ctx, opt, short, 1), stream(ctx, opt, long, 1)
+	if ps.err == nil && pl.err == nil && pl.prompt > ps.prompt && ps.prompt > 0 {
+		opt.CharsPerToken = float64(len(long)-len(short)) / float64(pl.prompt-ps.prompt)
+		say("server reports %.2f characters per token, %d tokens of template", opt.CharsPerToken,
+			ps.prompt-int(math.Round(float64(len(short))/opt.CharsPerToken)))
 	}
 	var out []Sample
 	for _, n := range opt.PrefillSizes {
@@ -189,33 +250,35 @@ func Measure(ctx context.Context, opt Options) ([]Sample, float64, error) {
 		out = append(out, Sample{Kind: "prefill", Tokens: toks, Batch: 1, Seconds: median(ts)})
 		say("prefill %6d tokens  %8.1f ms", toks, 1000*median(ts))
 	}
-	for _, b := range opt.DecodeBatches {
-		var itls []float64
-		var mu sync.Mutex
-		var wg sync.WaitGroup
-		var firstErr error
-		for i := 0; i < b; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				r := stream(ctx, opt, text(rand.New(rand.NewPCG(rng.Uint64(), uint64(i))), 512, opt.CharsPerToken), 160)
-				mu.Lock()
-				defer mu.Unlock()
+	for _, c := range opt.DecodeContexts {
+		for _, b := range opt.DecodeBatches {
+			texts := make([]string, b)
+			for i := range texts {
+				texts[i] = text(rng, c, opt.CharsPerToken)
+			}
+			rs := make([]streamResult, b)
+			var wg sync.WaitGroup
+			for i := range rs {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					rs[i] = stream(ctx, opt, texts[i], opt.DecodeTokens)
+				}()
+			}
+			wg.Wait()
+			for _, r := range rs {
 				if r.err != nil {
-					firstErr = r.err
-					return
+					return out, opt.CharsPerToken, fmt.Errorf("decode batch %d at context %d: %w", b, c, r.err)
 				}
-				if r.itl > 0 {
-					itls = append(itls, r.itl)
-				}
-			}()
+			}
+			gaps := fullBatchGaps(rs)
+			if len(gaps) == 0 {
+				say("decode batch %3d at context %d: the batch was never full long enough to measure", b, c)
+				continue
+			}
+			out = append(out, Sample{Kind: "decode", Tokens: c, Batch: b, Context: c + opt.DecodeTokens/2, Seconds: median(gaps)})
+			say("decode batch %3d context %6d  %8.2f ms per token", b, c, 1000*median(gaps))
 		}
-		wg.Wait()
-		if firstErr != nil {
-			return out, opt.CharsPerToken, fmt.Errorf("decode batch %d: %w", b, firstErr)
-		}
-		out = append(out, Sample{Kind: "decode", Tokens: 512, Batch: b, Context: 512 + 80, Seconds: median(itls)})
-		say("decode batch %3d     %8.2f ms per token", b, 1000*median(itls))
 	}
 	return out, opt.CharsPerToken, nil
 }

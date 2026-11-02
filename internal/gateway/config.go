@@ -31,6 +31,7 @@ type Config struct {
 	MaxDefer      float64         `json:"max_defer_s"`
 	Engine        engine.Config   `json:"engine"`
 	HealthPath    string          `json:"health_path"`
+	RequestLog    string          `json:"request_log,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {

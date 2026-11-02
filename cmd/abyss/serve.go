@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/cluster"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/emulator"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/engine"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/experiment"
@@ -20,7 +21,6 @@ import (
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/loadgen"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/server"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/ui"
-	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/workload"
 )
 
 func logger() *slog.Logger {
@@ -54,6 +54,7 @@ func cmdGateway(args []string) error {
 	listen := fs.String("listen", "", "override listen address")
 	pol := fs.String("policy", "", "override routing policy")
 	results := fs.String("results", "results", "directory with benchmark results for the dashboard")
+	reqLog := fs.String("request-log", "", "write one JSON line per finished request, with predicted and observed latencies")
 	fs.Parse(args)
 	cfg, err := gateway.LoadConfig(*cfgPath)
 	if err != nil {
@@ -65,11 +66,15 @@ func cmdGateway(args []string) error {
 	if *pol != "" {
 		cfg.Policy = *pol
 	}
+	if *reqLog != "" {
+		cfg.RequestLog = *reqLog
+	}
 	log := logger()
 	g, err := gateway.New(cfg, log)
 	if err != nil {
 		return err
 	}
+	defer g.Close()
 	ctx, cancel := signalContext()
 	defer cancel()
 	g.Run(ctx)
@@ -117,14 +122,10 @@ func cmdEmulate(args []string) error {
 
 func cmdLoadgen(args []string) error {
 	fs := flag.NewFlagSet("loadgen", flag.ExitOnError)
-	ff := addFleetFlags(fs)
+	ff := addFleetFlagsWith(fs, resizeDefaults{tokenScale: 0.125, outputScale: 0.25, maxOutput: 512})
 	target := fs.String("target", "http://localhost:8080", "gateway or server base URL")
 	scale := fs.Float64("scale", 1, "arrival rate multiplier")
-	tokenScale := fs.Float64("token-scale", 0.125, "prompt length multiplier")
 	cpt := fs.Float64("chars-per-token", 4, "characters of synthesized prompt per server token (see 'abyss calibrate')")
-	blockBytes := fs.Int("block-bytes", 256, "the gateway's prefix block size in bytes")
-	outScale := fs.Float64("output-scale", 0.25, "output length multiplier")
-	maxOut := fs.Int("max-output", 512, "cap on generated tokens per request")
 	modelName := fs.String("model-name", "abyss-demo", "model field sent in requests")
 	out := fs.String("out", "", "write per-request results as JSON")
 	fs.Parse(args)
@@ -137,13 +138,16 @@ func cmdLoadgen(args []string) error {
 		return err
 	}
 	w = w.Scale(*scale)
-	slo := p.Cluster.SLO
-	slo = workload.SLO{TTFTBase: slo.TTFTBase, TTFTPerK: slo.TTFTPerK / *tokenScale, TPOT: slo.TPOT}
+	timeout := p.Cluster.Timeout
+	if timeout.Factor <= 0 {
+		timeout = cluster.Timeout{Factor: 4, Floor: 30}
+	}
 	fmt.Printf("replaying %d requests from %s against %s\n", len(w.Items), p.Name, *target)
 	ctx, cancel := signalContext()
 	defer cancel()
 	last := time.Now()
-	rep, err := loadgen.Run(ctx, loadgen.Config{Target: strings.TrimRight(*target, "/"), Model: *modelName, TokenScale: *tokenScale, OutputScale: *outScale, MaxOutput: *maxOut, SLO: slo, CharsPerToken: *cpt, BlockBytes: *blockBytes,
+	rep, err := loadgen.Run(ctx, loadgen.Config{Target: strings.TrimRight(*target, "/"), Model: *modelName, SLO: p.Cluster.SLO, CharsPerToken: *cpt,
+		AbandonFactor: timeout.Factor, AbandonFloor: timeout.Floor,
 		Progress: func(done, total int) {
 			if time.Since(last) > 2*time.Second || done == total {
 				last = time.Now()

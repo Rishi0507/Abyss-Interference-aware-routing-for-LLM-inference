@@ -45,9 +45,26 @@ type fleetFlags struct {
 	attn     *float64
 	bw       *float64
 	tpotMin  *int
+	tokScale *float64
+	outScale *float64
+	maxOut   *int
+	hostGB   *float64
+	kvTokens *int
+	maxSeqs  *int
+	maxLen   *int
+}
+
+type resizeDefaults struct {
+	tokenScale  float64
+	outputScale float64
+	maxOutput   int
 }
 
 func addFleetFlags(fs *flag.FlagSet) *fleetFlags {
+	return addFleetFlagsWith(fs, resizeDefaults{tokenScale: 1, outputScale: 1})
+}
+
+func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 	return &fleetFlags{
 		preset:   fs.String("preset", "conversation-70b", "experiment preset (see 'abyss catalog')"),
 		traceDir: fs.String("traces", "traces", "directory holding the Mooncake trace files"),
@@ -72,6 +89,13 @@ func addFleetFlags(fs *flag.FlagSet) *fleetFlags {
 		attn:     fs.Float64("hidden-attention", 0, "multiplier on the real replicas' attention efficiency, unknown to the router"),
 		bw:       fs.Float64("hidden-bandwidth", 0, "multiplier on the real replicas' memory bandwidth efficiency, unknown to the router"),
 		tpotMin:  fs.Int("slo-tpot-min-tokens", -1, "override: apply the TPOT objective only to responses with at least this many tokens"),
+		tokScale: fs.Float64("token-scale", rd.tokenScale, "prompt length multiplier; the TTFT allowance per 1k tokens is divided by it"),
+		outScale: fs.Float64("output-scale", rd.outputScale, "output length multiplier"),
+		maxOut:   fs.Int("max-output", rd.maxOutput, "cap on output tokens per request (0 = none)"),
+		hostGB:   fs.Float64("host-gb", -1, "override: host DRAM KV offload capacity per GPU in GB (0 disables offload)"),
+		kvTokens: fs.Int("kv-tokens", 0, "override: KV cache capacity per replica in tokens"),
+		maxSeqs:  fs.Int("max-num-seqs", 0, "override: scheduler limit on running sequences"),
+		maxLen:   fs.Int("max-model-len", 0, "override: longest prompt plus output a replica accepts"),
 	}
 }
 
@@ -160,6 +184,28 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	}
 	if *f.tpotMin >= 0 {
 		p.Cluster.SLO.TPOTMinTokens = *f.tpotMin
+	}
+	if *f.hostGB >= 0 {
+		p.Cluster.Engine.HostGBPerGPU = *f.hostGB
+	}
+	if *f.kvTokens > 0 {
+		p.Cluster.Engine.KVTokenOverride = *f.kvTokens
+	}
+	if *f.maxSeqs > 0 {
+		p.Cluster.Engine.MaxNumSeqs = *f.maxSeqs
+	}
+	if *f.maxLen > 0 {
+		p.Cluster.Engine.MaxModelLen = *f.maxLen
+	}
+	if *f.tokScale > 0 && *f.tokScale != 1 {
+		p.Workload.TokenScale = *f.tokScale
+		p.Cluster.SLO = p.Cluster.SLO.ForTokenScale(*f.tokScale)
+	}
+	if *f.outScale > 0 && *f.outScale != 1 {
+		p.Workload.OutputScale = *f.outScale
+	}
+	if *f.maxOut > 0 {
+		p.Workload.MaxOutput = *f.maxOut
 	}
 	return p, nil
 }

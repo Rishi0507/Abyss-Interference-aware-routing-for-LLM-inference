@@ -65,3 +65,26 @@ func TestScaleCompressesArrivals(t *testing.T) {
 		t.Fatalf("scaled span %.3f, want %.3f", got, want)
 	}
 }
+
+func TestResizeKeepsPrefixBlocksAligned(t *testing.T) {
+	trace := `{"timestamp": 0, "input_length": 1100, "output_length": 3000, "hash_ids": [1, 2, 3]}
+`
+	w, err := ReadMooncake(strings.NewReader(trace), "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := w.Resize(0.25, 1, 2048)
+	if r.BlockTokens != 128 {
+		t.Fatalf("block %d", r.BlockTokens)
+	}
+	it := r.Items[0]
+	if it.Input != 2*128+19 || it.Output != 2048 || len(it.Hashes) != 2 {
+		t.Fatalf("input %d output %d hashes %d", it.Input, it.Output, len(it.Hashes))
+	}
+	if w.Items[0].Input != 1100 || w.Items[0].Output != 3000 {
+		t.Fatal("resize changed the original workload")
+	}
+	if w.Resize(1, 1, 0) != w {
+		t.Fatal("identity resize copied the workload")
+	}
+}

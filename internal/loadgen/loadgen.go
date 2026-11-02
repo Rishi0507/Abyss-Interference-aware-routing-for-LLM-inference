@@ -11,41 +11,45 @@ import (
 	"net/http"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/metrics"
+	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/prompt"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/workload"
 )
 
 type Config struct {
 	Target        string
 	Model         string
-	TokenScale    float64
-	OutputScale   float64
-	MaxOutput     int
-	BlockBytes    int
 	CharsPerToken float64
 	SLO           workload.SLO
 	Timeout       time.Duration
+	AbandonFactor float64
+	AbandonFloor  float64
 	Progress      func(done, total int)
 }
 
 type Result struct {
-	Sent    float64 `json:"sent"`
-	TTFT    float64 `json:"ttft"`
-	TPOT    float64 `json:"tpot"`
-	Tokens  int     `json:"tokens"`
-	Status  int     `json:"status"`
-	Backend string  `json:"backend"`
-	Input   int     `json:"input_tokens"`
-	Err     string  `json:"error,omitempty"`
-	TTFTSLO float64 `json:"ttft_slo"`
+	Sent     float64 `json:"sent"`
+	TTFT     float64 `json:"ttft"`
+	TPOT     float64 `json:"tpot"`
+	Tokens   int     `json:"tokens"`
+	Status   int     `json:"status"`
+	Backend  string  `json:"backend"`
+	Input    int     `json:"input_tokens"`
+	Output   int     `json:"output_tokens"`
+	Prompt   int     `json:"server_prompt_tokens"`
+	TimedOut bool    `json:"timed_out,omitempty"`
+	Err      string  `json:"error,omitempty"`
+	TTFTSLO  float64 `json:"ttft_slo"`
 }
 
 type Report struct {
 	Requests   int            `json:"requests"`
 	OK         int            `json:"ok"`
 	Rejected   int            `json:"rejected"`
+	TimedOut   int            `json:"timed_out"`
 	Failed     int            `json:"failed"`
 	Good       int            `json:"good"`
 	Attainment float64        `json:"attainment"`
@@ -58,24 +62,16 @@ type Report struct {
 }
 
 func Run(ctx context.Context, cfg Config, w *workload.Workload) (*Report, error) {
-	if cfg.TokenScale <= 0 {
-		cfg.TokenScale = 1
-	}
-	if cfg.OutputScale <= 0 {
-		cfg.OutputScale = 1
-	}
-	if cfg.BlockBytes <= 0 {
-		cfg.BlockBytes = 256
-	}
 	if cfg.CharsPerToken <= 0 {
 		cfg.CharsPerToken = 4
 	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 10 * time.Minute
 	}
-	gatewayBlockTokens := float64(cfg.BlockBytes) / cfg.CharsPerToken
-	perBlock := math.Max(1, math.Round(float64(w.BlockTokens)*cfg.TokenScale/gatewayBlockTokens))
-	blockBytes := int(perBlock) * cfg.BlockBytes
+	if cfg.AbandonFactor <= 0 {
+		cfg.AbandonFactor, cfg.AbandonFloor = 4, 30
+	}
+	blockBytes := max(1, int(math.Round(float64(w.BlockTokens)*cfg.CharsPerToken)))
 	client := &http.Client{Timeout: cfg.Timeout, Transport: &http.Transport{MaxIdleConnsPerHost: 1024, DisableCompression: true}}
 	results := make([]Result, len(w.Items))
 	start := time.Now()
@@ -95,15 +91,15 @@ func Run(ctx context.Context, cfg Config, w *workload.Workload) (*Report, error)
 		wg.Add(1)
 		go func(i int, it workload.Item) {
 			defer wg.Done()
-			text := synth(it, w.BlockTokens, blockBytes, cfg)
-			out := max(1, int(math.Round(float64(it.Output)*cfg.OutputScale)))
-			if cfg.MaxOutput > 0 && out > cfg.MaxOutput {
-				out = cfg.MaxOutput
-			}
-			r := send(ctx, client, cfg, text, out)
-			r.Sent = time.Since(start).Seconds()
-			r.Input = int(float64(len(text)) / cfg.CharsPerToken)
-			r.TTFTSLO = cfg.SLO.TTFT(r.Input)
+			text := synth(it, w.BlockTokens, blockBytes, cfg.CharsPerToken)
+			slo := cfg.SLO.TTFT(it.Input)
+			abandon := time.Duration(math.Max(cfg.AbandonFloor, cfg.AbandonFactor*slo) * float64(time.Second))
+			sent := time.Since(start).Seconds()
+			r := send(ctx, client, cfg, text, it.Output, abandon)
+			r.Sent = sent
+			r.Input = it.Input
+			r.Output = it.Output
+			r.TTFTSLO = slo
 			results[i] = r
 			mu.Lock()
 			done++
@@ -117,39 +113,21 @@ func Run(ctx context.Context, cfg Config, w *workload.Workload) (*Report, error)
 	return summarize(results, time.Since(start).Seconds(), cfg), nil
 }
 
-func synth(it workload.Item, traceBlock, blockBytes int, cfg Config) []byte {
-	full := it.Input / traceBlock
-	if full > len(it.Hashes) {
-		full = len(it.Hashes)
-	}
+func synth(it workload.Item, traceBlock, blockBytes int, cpt float64) []byte {
+	full := min(it.Input/traceBlock, len(it.Hashes))
 	var b bytes.Buffer
+	b.Grow(int(float64(it.Input)*cpt) + blockBytes)
 	for i := 0; i < full; i++ {
-		fill(&b, it.Hashes[i], blockBytes)
+		prompt.Fill(&b, it.Hashes[i], blockBytes)
 	}
-	tail := int(float64(it.Input-full*traceBlock) * cfg.TokenScale * cfg.CharsPerToken)
+	tail := int(math.Round(float64(it.Input-full*traceBlock) * cpt))
 	if tail > 0 {
-		fill(&b, uint64(it.ID)*0x9e3779b97f4a7c15+0x1234567, tail)
+		prompt.Fill(&b, uint64(it.ID)*0x9e3779b97f4a7c15+0x1234567, tail)
 	}
 	return b.Bytes()
 }
 
-const alphabet = "abcdefghijklmnopqrstuvwxyz"
-
-func fill(b *bytes.Buffer, seed uint64, n int) {
-	x := seed | 1
-	for i := 0; i < n; i++ {
-		x ^= x << 13
-		x ^= x >> 7
-		x ^= x << 17
-		if i%6 == 5 {
-			b.WriteByte(' ')
-			continue
-		}
-		b.WriteByte(alphabet[x%26])
-	}
-}
-
-func send(ctx context.Context, client *http.Client, cfg Config, text []byte, maxTokens int) Result {
+func send(ctx context.Context, client *http.Client, cfg Config, text []byte, maxTokens int, abandon time.Duration) Result {
 	body, _ := json.Marshal(map[string]any{
 		"model":          cfg.Model,
 		"messages":       []any{map[string]any{"role": "user", "content": string(text)}},
@@ -159,7 +137,15 @@ func send(ctx context.Context, client *http.Client, cfg Config, text []byte, max
 		"stream_options": map[string]any{"include_usage": true},
 	})
 	var res Result
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Target+"/v1/chat/completions", bytes.NewReader(body))
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var gaveUp atomic.Bool
+	timer := time.AfterFunc(abandon, func() {
+		gaveUp.Store(true)
+		cancel()
+	})
+	defer timer.Stop()
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, cfg.Target+"/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		res.Err = err.Error()
 		return res
@@ -168,6 +154,7 @@ func send(ctx context.Context, client *http.Client, cfg Config, text []byte, max
 	begin := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
+		res.TimedOut = gaveUp.Load()
 		res.Err = err.Error()
 		return res
 	}
@@ -175,10 +162,12 @@ func send(ctx context.Context, client *http.Client, cfg Config, text []byte, max
 	res.Status = resp.StatusCode
 	res.Backend = resp.Header.Get("X-Abyss-Backend")
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, resp.Body)
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		res.Err = string(bytes.TrimSpace(msg))
 		return res
 	}
 	var first, last time.Time
+	chunks, completion := 0, 0
 	rd := bufio.NewReader(resp.Body)
 	for {
 		line, err := rd.ReadBytes('\n')
@@ -188,17 +177,29 @@ func send(ctx context.Context, client *http.Client, cfg Config, text []byte, max
 				var c struct {
 					Choices []struct {
 						Delta struct {
-							Content string `json:"content"`
+							Content   string `json:"content"`
+							Reasoning string `json:"reasoning_content"`
 						} `json:"delta"`
 					} `json:"choices"`
+					Usage *struct {
+						Prompt     int `json:"prompt_tokens"`
+						Completion int `json:"completion_tokens"`
+					} `json:"usage"`
 				}
-				if json.Unmarshal(payload, &c) == nil && len(c.Choices) > 0 && c.Choices[0].Delta.Content != "" {
-					now := time.Now()
-					if first.IsZero() {
-						first = now
+				if json.Unmarshal(payload, &c) == nil {
+					if c.Usage != nil {
+						res.Prompt = c.Usage.Prompt
+						completion = c.Usage.Completion
 					}
-					last = now
-					res.Tokens++
+					if len(c.Choices) > 0 && (c.Choices[0].Delta.Content != "" || c.Choices[0].Delta.Reasoning != "") {
+						now := time.Now()
+						if first.IsZero() {
+							first = now
+							timer.Stop()
+						}
+						last = now
+						chunks++
+					}
 				}
 			}
 		}
@@ -207,9 +208,11 @@ func send(ctx context.Context, client *http.Client, cfg Config, text []byte, max
 		}
 	}
 	if first.IsZero() {
+		res.TimedOut = gaveUp.Load()
 		res.Err = "no tokens received"
 		return res
 	}
+	res.Tokens = max(chunks, completion)
 	res.TTFT = first.Sub(begin).Seconds()
 	if res.Tokens > 1 {
 		res.TPOT = last.Sub(first).Seconds() / float64(res.Tokens-1)
@@ -225,6 +228,9 @@ func summarize(rs []Result, dur float64, cfg Config) *Report {
 		switch {
 		case r.Status == http.StatusTooManyRequests:
 			rep.Rejected++
+			continue
+		case r.TimedOut:
+			rep.TimedOut++
 			continue
 		case r.Status != http.StatusOK || r.Err != "":
 			rep.Failed++
@@ -255,7 +261,7 @@ func summarize(rs []Result, dur float64, cfg Config) *Report {
 
 func (r *Report) String() string {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "requests %d  ok %d  rejected %d  failed %d  duration %.1fs\n", r.Requests, r.OK, r.Rejected, r.Failed, r.Duration)
+	fmt.Fprintf(&b, "requests %d  ok %d  rejected %d  abandoned %d  failed %d  duration %.1fs\n", r.Requests, r.OK, r.Rejected, r.TimedOut, r.Failed, r.Duration)
 	fmt.Fprintf(&b, "SLO attainment %.1f%%  output %.0f tok/s\n", 100*r.Attainment, r.OutputTPS)
 	fmt.Fprintf(&b, "TTFT p50 %.0fms  p90 %.0fms  p99 %.0fms\n", 1000*r.TTFT.P50, 1000*r.TTFT.P90, 1000*r.TTFT.P99)
 	fmt.Fprintf(&b, "TPOT p50 %.1fms  p90 %.1fms  p99 %.1fms\n", 1000*r.TPOT.P50, 1000*r.TPOT.P90, 1000*r.TPOT.P99)

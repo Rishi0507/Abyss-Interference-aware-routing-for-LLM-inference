@@ -23,6 +23,7 @@ type Record struct {
 	TPOTSLO   float64 `json:"tpot_slo"`
 	TPOTMin   int     `json:"tpot_min_tokens,omitempty"`
 	PredTTFT  float64 `json:"pred_ttft"`
+	PredTPOT  float64 `json:"pred_tpot"`
 }
 
 func (r *Record) TTFT() float64 { return r.FirstAt - r.Arrival }
@@ -112,6 +113,7 @@ type Summary struct {
 	CostPerMGood     float64        `json:"usd_per_m_good_tokens"`
 	DecisionMicros   Dist           `json:"decision_us"`
 	PredError        Dist           `json:"pred_abs_rel_error"`
+	TPOTPredError    Dist           `json:"tpot_pred_abs_rel_error"`
 	Replicas         []ReplicaStat  `json:"replicas"`
 	ClassAttainment  []float64      `json:"class_attainment,omitempty"`
 	LengthAttainment []LengthBucket `json:"length_attainment"`
@@ -137,7 +139,7 @@ func lengthBucket(n int) int {
 
 func Summarize(policy string, recs []Record, duration, costPerHour float64, decisions []float64, classes int) Summary {
 	s := Summary{Policy: policy, Requests: len(recs), Duration: duration, CostPerHour: costPerHour}
-	var ttft, tpot, e2e, perr []float64
+	var ttft, tpot, e2e, perr, tperr []float64
 	var hit, input float64
 	var goodTokens float64
 	var ttftOK, tpotOK int
@@ -183,9 +185,13 @@ func Summarize(policy string, recs []Record, duration, costPerHour float64, deci
 		if r.PredTTFT > 0 && r.TTFT() > 0 {
 			perr = append(perr, math.Abs(r.PredTTFT-r.TTFT())/r.TTFT())
 		}
+		if r.PredTPOT > 0 && r.TPOT() > 0 {
+			tperr = append(tperr, math.Abs(r.PredTPOT-r.TPOT())/r.TPOT())
+		}
 	}
 	s.TTFT, s.TPOT, s.E2E = NewDist(ttft), NewDist(tpot), NewDist(e2e)
 	s.PredError = NewDist(perr)
+	s.TPOTPredError = NewDist(tperr)
 	s.DecisionMicros = NewDist(decisions)
 	if s.Requests > 0 {
 		s.Attainment = float64(s.Good) / float64(s.Requests)

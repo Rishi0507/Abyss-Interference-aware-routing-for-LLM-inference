@@ -345,9 +345,12 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	running, waiting, usage := len(s.eng.Running()), len(s.eng.Waiting()), s.eng.KVUsage()
 	st := s.eng.Stats
+	page := max(s.eng.Cfg.PageTokens, 1)
+	blocks := s.eng.CapacityTokens() / page
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	m := fmt.Sprintf("model_name=%q", s.cfg.Model)
+	fmt.Fprintf(w, "# TYPE vllm:cache_config_info gauge\nvllm:cache_config_info{block_size=\"%d\",num_gpu_blocks=\"%d\"} 1\n", page, blocks)
 	fmt.Fprintf(w, "# TYPE vllm:num_requests_running gauge\nvllm:num_requests_running{%s} %d\n", m, running)
 	fmt.Fprintf(w, "# TYPE vllm:num_requests_waiting gauge\nvllm:num_requests_waiting{%s} %d\n", m, waiting)
 	fmt.Fprintf(w, "# TYPE vllm:kv_cache_usage_perc gauge\nvllm:kv_cache_usage_perc{%s} %g\n", m, usage)
