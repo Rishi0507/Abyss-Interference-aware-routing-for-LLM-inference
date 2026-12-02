@@ -54,6 +54,7 @@ func newTwin(b *Backend, now float64) *twin {
 		base:     engine.NewFork(),
 		with:     engine.NewFork(),
 	}
+	t.eng.AdvanceTo(now)
 	t.eng.Listener = twinListener{t}
 	t.eng.SplitScale = func(full, dec float64) (float64, float64) { return dec * t.scale, (full - dec) * t.pscale }
 	t.eng.SetCacheHooks(func(h uint64) { t.inserted[h] = t.eng.Now() }, func(h uint64) {

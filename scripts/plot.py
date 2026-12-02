@@ -379,7 +379,12 @@ def calibration():
     labels = []
     for r in rows:
         smp = r["sample"]
-        labels.append(f"prefill {smp['prompt_tokens']}" if smp["kind"] == "prefill" else f"decode b={smp['batch']}")
+        if smp["kind"] == "prefill":
+            labels.append(f"prefill {smp['prompt_tokens']}")
+        elif smp["prompt_tokens"] == 512:
+            labels.append(f"decode b={smp['batch']}")
+        else:
+            labels.append(f"decode b={smp['batch']} c={smp['prompt_tokens']}")
     meas = [r["sample"]["seconds"] for r in rows]
     fit = [r["predicted_s"] for r in rows]
     dflt = [r["default_predicted_s"] for r in rows]

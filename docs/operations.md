@@ -28,7 +28,8 @@ abyss gateway --config configs/gateway.json [--listen :8080] [--policy abyss]
 | `chars_per_token` | 4 | Starting estimate of prompt bytes per token; corrected online from backend usage reports |
 | `max_defer_s` | 5 | Upper bound on how long a deferring policy may hold a request |
 | `health_path` | `/health` | Probed on every backend every two seconds |
-| `engine` | vLLM defaults | Scheduler settings the twins assume: `max_num_seqs`, `max_batched_tokens`, `page_tokens`, `prefix_caching`, `host_gb_per_gpu` |
+| `engine` | vLLM defaults | Scheduler settings the twins assume: `max_num_seqs`, `max_batched_tokens`, `page_tokens`, `prefix_caching`, `max_model_len`, `host_gb_per_gpu`, and `kv_tokens` to replace the modeled KV capacity with the server's |
+| `request_log` | none | File that receives one JSON line per finished request with its predicted and observed TTFT and TPOT; also `--request-log` |
 | `backends[].name`, `url` | | Identity and base URL of each server |
 | `backends[].model`, `hardware`, `tp` | `llama-3.1-8b`, `h100`, 1 | Starting performance model for the twin; see `abyss catalog` |
 | `backends[].scrape_metrics` | false | Read vLLM or SGLang Prometheus gauges every 250 ms |
@@ -92,7 +93,9 @@ Responses carry `X-Abyss-Backend` with the name of the replica that served them.
 abyss loadgen --target http://localhost:8080 --preset conversation-70b --scale 0.5 --token-scale 0.125 --duration 300
 ```
 
-Prompt text is synthesized from the trace's block hashes so that requests sharing a prefix in the trace share it byte for byte on the wire. `--token-scale` shrinks prompts and `--output-scale` shrinks outputs, so a laptop can replay a production trace against emulated replicas.
+Prompt text is synthesized from the trace's block hashes so that requests sharing a prefix in the trace share it byte for byte on the wire. `--token-scale` shrinks prompts, `--output-scale` shrinks outputs and `--max-output` caps them, so a laptop can replay a production trace against emulated replicas; the defaults (0.125, 0.25, 512) suit the emulator, and a replay on real servers should set them explicitly. The simulator accepts the same three flags and applies the same transformation, so both see identical requests.
+
+Each request is judged against objectives computed from its token count in the workload, as in the simulator. A client abandons a request that has no first token after `max(30 s, 4 × TTFT objective)`, again as in the simulator, and abandoned requests count as misses. Output tokens are taken from the server's usage report when it sends one. Set `--chars-per-token` to the value `abyss calibrate` reports, so that synthesized prompts have the intended length.
 
 ## Simulator
 
@@ -102,7 +105,7 @@ Prompt text is synthesized from the trace's block hashes so that requests sharin
 | `abyss bench --preset agent-8b --seeds 3 --parallel 2` | Full sweep written to `results/agent-8b.json` |
 | `abyss trace --preset mixed-hetero` | Workload statistics and replica capacity |
 
-Overrides such as `--model`, `--hardware`, `--tp`, `--replicas`, `--slo-ttft`, `--slo-ttft-per-k`, `--slo-tpot`, `--workload` and `--trace` apply to any preset. `--slo-tpot-min-tokens N` applies the TPOT objective only to responses of at least N tokens.
+Overrides such as `--model`, `--hardware`, `--tp`, `--replicas`, `--slo-ttft`, `--slo-ttft-per-k`, `--slo-tpot`, `--workload` and `--trace` apply to any preset. `--slo-tpot-min-tokens N` applies the TPOT objective only to responses of at least N tokens. `--max-num-seqs`, `--max-model-len`, `--max-batched-tokens`, `--kv-tokens` and `--host-gb` set the engine to match a particular server configuration, and `--token-scale`, `--output-scale` and `--max-output` resize the workload as the load generator does.
 
 `--hidden-gemm`, `--hidden-attention` and `--hidden-bandwidth` multiply the real replicas' matrix-multiply, attention and memory-bandwidth efficiencies without telling any policy, which makes the router's performance model wrong by different amounts for prefill and decode. `--bias-mean` and `--bias-spread` change all step times uniformly.
 
@@ -112,7 +115,7 @@ Overrides such as `--model`, `--hardware`, `--tp`, `--replicas`, `--slo-ttft`, `
 abyss calibrate --target http://10.0.0.11:8000 --model llama-3.1-70b --hardware h100 --tp 4 --model-name meta-llama/Llama-3.1-70B-Instruct --out node-a.json
 ```
 
-The command measures time to first token at six prompt lengths and the gap between tokens at four decode batch sizes, prints measured against fitted and default predictions, and writes the fitted parameters. Use the server's own `--max-batched-tokens` value. Run it on an otherwise idle server; concurrent traffic inflates the measurements. Copy the `efficiency` object into the backend's entry in the gateway configuration, or pass the file to the simulator with `--calibration`.
+The command measures time to first token at each length in `--prefill` and the gap between tokens at each batch size in `--batches` and each context in `--decode-context`, prints measured against fitted and default predictions, and writes the fitted parameters. Decode gaps are measured only while every request of the batch is decoding, so prefill steps and a shrinking batch do not enter them. The output also records the server's characters per token for the load generator's prompt text and its KV cache capacity, read from vLLM's `vllm:cache_config_info` metric or given with `--kv-tokens`. Use the server's own `--max-batched-tokens` value. Run it on an otherwise idle server; concurrent traffic inflates the measurements. Copy the `efficiency` object into the backend's entry in the gateway configuration, or pass the file to the simulator with `--calibration`.
 
 ## Tuning baselines
 

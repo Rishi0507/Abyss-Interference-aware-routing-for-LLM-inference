@@ -479,6 +479,7 @@ func (s *sim) dispatch(pr *policy.Request, b int) {
 	rec.Dispatch = now
 	rec.Replica = b
 	rec.PredTTFT = pr.PredTTFT
+	rec.PredTPOT = pr.PredTPOT
 	er := engine.NewRequest(it.ID, pr.Arrival, it.Input, it.Output, it.Hashes)
 	er.Ref = pr
 	pr.Ext = er

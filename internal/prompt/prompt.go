@@ -42,6 +42,22 @@ func (h Hasher) Hashes(text []byte) []uint64 {
 	return out
 }
 
+const alphabet = "abcdefghijklmnopqrstuvwxyz"
+
+func Fill(b *bytes.Buffer, seed uint64, n int) {
+	x := seed | 1
+	for i := 0; i < n; i++ {
+		x ^= x << 13
+		x ^= x >> 7
+		x ^= x << 17
+		if i%6 == 5 {
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteByte(alphabet[x%26])
+	}
+}
+
 type Request struct {
 	Model     string
 	Stream    bool

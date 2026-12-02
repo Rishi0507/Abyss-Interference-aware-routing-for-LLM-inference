@@ -1,14 +1,17 @@
 #!/usr/bin/env sh
 set -e
-GPUS=${GPUS:-4}
-MODEL=${MODEL:-meta-llama/Llama-3.1-8B-Instruct}
-MODEL_KEY=${MODEL_KEY:-llama-3.1-8b}
-HARDWARE=${HARDWARE:-h100}
-mkdir -p results/gpu
+. scripts/gpu/env.sh
+mkdir -p "$OUT"
+prefill=256,1024,2048,4096,8192,16384,32768
+if [ "$MAX_LEN" -ge 70000 ]; then
+  prefill=$prefill,65536
+fi
 i=0
-while [ "$i" -lt "$GPUS" ]; do
+while [ "$i" -lt "$SERVERS" ]; do
   port=$((8001 + i))
-  ./abyss calibrate --target "http://localhost:$port" --model "$MODEL_KEY" --hardware "$HARDWARE" \
-    --model-name "$MODEL" --out "results/gpu/calibration-$port.json"
+  kv=$(grep -o "GPU KV cache size: [0-9,]* tokens" "$OUT/logs/server-$port.log" 2> /dev/null | tail -n 1 | tr -cd '0-9')
+  ./abyss calibrate --target "http://localhost:$port" --model "$MODEL_KEY" --hardware "$HARDWARE" --tp "$TP" \
+    --model-name "$MODEL" --max-batched-tokens "$CHUNK" --prefill "$prefill" --decode-context 512,8192 \
+    --kv-tokens "${kv:-0}" --out "$OUT/calibration-$port.json"
   i=$((i + 1))
 done

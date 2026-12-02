@@ -17,13 +17,16 @@ import (
 )
 
 type WorkloadRef struct {
-	Trace    string  `json:"trace,omitempty"`
-	Kind     string  `json:"kind,omitempty"`
-	Rate     float64 `json:"rate,omitempty"`
-	Duration float64 `json:"duration,omitempty"`
-	Start    float64 `json:"start,omitempty"`
-	Seed     uint64  `json:"seed,omitempty"`
-	Burst    float64 `json:"burstiness,omitempty"`
+	Trace       string  `json:"trace,omitempty"`
+	Kind        string  `json:"kind,omitempty"`
+	Rate        float64 `json:"rate,omitempty"`
+	Duration    float64 `json:"duration,omitempty"`
+	Start       float64 `json:"start,omitempty"`
+	Seed        uint64  `json:"seed,omitempty"`
+	Burst       float64 `json:"burstiness,omitempty"`
+	TokenScale  float64 `json:"token_scale,omitempty"`
+	OutputScale float64 `json:"output_scale,omitempty"`
+	MaxOutput   int     `json:"max_output,omitempty"`
 }
 
 type Preset struct {
@@ -158,6 +161,7 @@ func Load(ref WorkloadRef) (*workload.Workload, error) {
 			return nil, err
 		}
 	}
+	w = w.Resize(ref.TokenScale, ref.OutputScale, ref.MaxOutput)
 	cache[key] = w
 	return w, nil
 }
@@ -188,6 +192,7 @@ type Point struct {
 	CostPerM   float64 `json:"usd_per_m_good_tokens"`
 	DecisionUS float64 `json:"decision_us"`
 	PredError  float64 `json:"pred_error_p50"`
+	TPOTError  float64 `json:"tpot_pred_error_p50"`
 }
 
 type Sweep struct {
@@ -354,6 +359,7 @@ func Aggregate(runs []Run, baseRate float64) []Point {
 			pt.CostPerM += s.CostPerMGood
 			pt.DecisionUS += s.DecisionMicros.Mean
 			pt.PredError += s.PredError.P50
+			pt.TPOTError += s.TPOTPredError.P50
 		}
 		n := float64(len(g))
 		pt.Goodput /= n
@@ -367,6 +373,7 @@ func Aggregate(runs []Run, baseRate float64) []Point {
 		pt.CostPerM /= n
 		pt.DecisionUS /= n
 		pt.PredError /= n
+		pt.TPOTError /= n
 		var mean float64
 		for _, a := range att {
 			mean += a

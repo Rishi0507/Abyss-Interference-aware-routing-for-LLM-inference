@@ -34,6 +34,13 @@ func (s SLO) TPOTMet(tpot float64, tokens int) bool {
 	return tokens < s.TPOTMinTokens || tpot <= s.TPOT
 }
 
+func (s SLO) ForTokenScale(tokenScale float64) SLO {
+	if tokenScale > 0 && tokenScale != 1 {
+		s.TTFTPerK /= tokenScale
+	}
+	return s
+}
+
 type Workload struct {
 	Name        string   `json:"name"`
 	BlockTokens int      `json:"block_tokens"`
@@ -106,6 +113,32 @@ func (w *Workload) Scale(rate float64) *Workload {
 		for i := range out.Items {
 			out.Items[i].Arrival = t0 + (out.Items[i].Arrival-t0)/rate
 		}
+	}
+	return &out
+}
+
+func (w *Workload) Resize(tokenScale, outputScale float64, maxOutput int) *Workload {
+	if tokenScale <= 0 {
+		tokenScale = 1
+	}
+	if outputScale <= 0 {
+		outputScale = 1
+	}
+	if tokenScale == 1 && outputScale == 1 && maxOutput <= 0 {
+		return w
+	}
+	out := *w
+	out.BlockTokens = max(1, int(math.Round(float64(w.BlockTokens)*tokenScale)))
+	out.Items = make([]Item, len(w.Items))
+	for i, it := range w.Items {
+		full := min(it.Input/w.BlockTokens, len(it.Hashes))
+		tail := it.Input - full*w.BlockTokens
+		it.Input = max(1, full*out.BlockTokens+int(math.Round(float64(tail)*tokenScale)))
+		it.Output = max(1, int(math.Round(float64(it.Output)*outputScale)))
+		if maxOutput > 0 && it.Output > maxOutput {
+			it.Output = maxOutput
+		}
+		out.Items[i] = it
 	}
 	return &out
 }

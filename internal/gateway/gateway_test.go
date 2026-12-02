@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,13 +35,16 @@ func TestGatewayStreamsThroughAbyss(t *testing.T) {
 	defer cancel()
 	a := startEmulator(t, ctx, "a")
 	b := startEmulator(t, ctx, "b")
+	logPath := filepath.Join(t.TempDir(), "requests.jsonl")
 	g, err := New(Config{
-		Policy:   "abyss",
-		Backends: []BackendConfig{{Name: "a", URL: a.URL}, {Name: "b", URL: b.URL}},
+		Policy:     "abyss",
+		Backends:   []BackendConfig{{Name: "a", URL: a.URL}, {Name: "b", URL: b.URL}},
+		RequestLog: logPath,
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer g.Close()
 	g.Run(ctx)
 	gw := httptest.NewServer(g.Handler())
 	defer gw.Close()
@@ -87,6 +92,20 @@ func TestGatewayStreamsThroughAbyss(t *testing.T) {
 			}
 			if cpt := g.CharsPerToken(); cpt < 3.5 || cpt > 4.5 {
 				t.Fatalf("learned %.2f characters per token, emulator uses 4", cpt)
+			}
+			data, err := os.ReadFile(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+			if len(lines) != 6 {
+				t.Fatalf("request log has %d lines", len(lines))
+			}
+			for _, l := range lines {
+				var r requestLog
+				if err := json.Unmarshal([]byte(l), &r); err != nil || !r.OK || r.TTFT <= 0 || r.PredTTFT <= 0 || r.Output != 12 {
+					t.Fatalf("request log line %s", l)
+				}
 			}
 			return
 		}

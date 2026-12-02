@@ -154,7 +154,7 @@ Replica models start from published accelerator specifications. `abyss calibrate
 ./abyss calibrate --target http://10.0.0.11:8000 --model llama-3.1-70b --hardware h100 --tp 4 --out node-a.json
 ```
 
-The `efficiency` object in the output goes into that backend's entry in the gateway configuration. Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from about 25% to under 2%. `scripts/gpu/` contains the procedure for repeating the comparison on vLLM servers.
+The `efficiency` object in the output goes into that backend's entry in the gateway configuration. Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from 23% to 1.2%. `scripts/gpu/` contains the procedure for repeating the comparison on vLLM servers.
 
 ## Reproducing the results
 
@@ -164,7 +164,7 @@ python scripts/report.py
 python scripts/build_paper.py
 ```
 
-`reproduce.sh` runs the main sweeps, ablations, baseline tuning, robustness and sensitivity runs, the scaling study, the decision-time benchmark and the figures. `report.py` regenerates [docs/evaluation.md](docs/evaluation.md) and the results in this file from `results/`, and `build_paper.py` regenerates the paper. The simulator is deterministic for a given binary, configuration and seed. The full set takes about 75 minutes on a two-core laptop.
+`reproduce.sh` runs the main sweeps, ablations, baseline tuning, robustness and sensitivity runs, the scaling study, the decision-time benchmark, the calibration check and the figures. `report.py` regenerates [docs/evaluation.md](docs/evaluation.md) and the results in this file from `results/`, and `build_paper.py` regenerates the paper. The simulator is deterministic for a given binary, configuration and seed. The full set takes about 75 minutes on a two-core laptop.
 
 | Command | Purpose |
 |---|---|

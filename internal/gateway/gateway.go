@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,6 +62,21 @@ type Gateway struct {
 	subs     map[chan []byte]struct{}
 	cpt      float64
 	cptN     int
+	reqLog   *os.File
+}
+
+type requestLog struct {
+	ID       int64   `json:"id"`
+	Backend  string  `json:"backend"`
+	Arrival  float64 `json:"arrival"`
+	Input    int     `json:"input"`
+	Output   int     `json:"output"`
+	OK       bool    `json:"ok"`
+	Good     bool    `json:"good"`
+	TTFT     float64 `json:"ttft"`
+	TPOT     float64 `json:"tpot"`
+	PredTTFT float64 `json:"pred_ttft"`
+	PredTPOT float64 `json:"pred_tpot"`
 }
 
 type totals struct {
@@ -114,10 +130,28 @@ func New(cfg Config, log *slog.Logger) (*Gateway, error) {
 	if err := g.SetPolicy(cfg.Policy); err != nil {
 		return nil, err
 	}
+	if cfg.RequestLog != "" {
+		f, err := os.Create(cfg.RequestLog)
+		if err != nil {
+			return nil, err
+		}
+		g.reqLog = f
+	}
 	return g, nil
 }
 
 func (g *Gateway) now() float64 { return time.Since(g.start).Seconds() }
+
+func (g *Gateway) Close() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.reqLog == nil {
+		return nil
+	}
+	err := g.reqLog.Close()
+	g.reqLog = nil
+	return err
+}
 
 func (g *Gateway) SetPolicy(name string) error {
 	p, err := policy.New(name, uint64(time.Now().UnixNano()))
@@ -472,6 +506,15 @@ func (g *Gateway) finish(pr *policy.Request, ok bool) {
 		g.totals.Errors++
 	}
 	g.done.add(o)
+	if g.reqLog != nil {
+		name := ""
+		if pr.Backend >= 0 {
+			name = g.backends[pr.Backend].cfg.Name
+		}
+		line, _ := json.Marshal(requestLog{ID: pr.ID, Backend: name, Arrival: pr.Arrival, Input: pr.Input, Output: pr.Generated, OK: o.ok, Good: o.good,
+			TTFT: o.ttft, TPOT: o.tpot, PredTTFT: pr.PredTTFT, PredTPOT: pr.PredTPOT})
+		g.reqLog.Write(append(line, '\n'))
+	}
 }
 
 func (g *Gateway) markFailure(i int) {

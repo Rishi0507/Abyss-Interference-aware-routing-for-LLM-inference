@@ -458,19 +458,19 @@ Prediction error is measured against the real first token of each dispatched req
 
 ![Calibration](figures/calibration.svg)
 
-`abyss calibrate` against an emulated H100 configured to run 30% slower than its model. The default model's median error is 25.0%; after fitting it is 1.4% (maximum 7.5%). The emulator uses the same model family, so this verifies the measurement and fitting procedure, not the model's fidelity to real GPUs.
+`abyss calibrate` against an emulated H100 configured to run 30% slower than its model. The default model's median error is 23.3%; after fitting it is 1.2% (maximum 7.7%). The emulator uses the same model family, so this verifies the measurement and fitting procedure, not the model's fidelity to real GPUs.
 
 | Measurement | Measured | Fitted model | Default model |
 |---|---|---|---|
-| Prefill, 258 tokens | 17.9 ms | 17.5 ms | 9.9 ms |
-| Prefill, 1,024 tokens | 37.4 ms | 40.2 ms | 28.0 ms |
-| Prefill, 2,046 tokens | 74.2 ms | 72.2 ms | 53.2 ms |
-| Prefill, 4,090 tokens | 146.4 ms | 142.3 ms | 107.7 ms |
-| Prefill, 8,178 tokens | 309.7 ms | 306.7 ms | 232.4 ms |
-| Prefill, 16,354 tokens | 725.5 ms | 735.9 ms | 549.1 ms |
-| Decode step, batch 1 | 10.2 ms | 10.2 ms | 7.8 ms |
+| Prefill, 258 tokens | 14.1 ms | 13.9 ms | 9.9 ms |
+| Prefill, 1,026 tokens | 36.4 ms | 37.5 ms | 28.0 ms |
+| Prefill, 2,050 tokens | 67.7 ms | 70.7 ms | 53.3 ms |
+| Prefill, 4,098 tokens | 155.2 ms | 143.2 ms | 107.9 ms |
+| Prefill, 8,194 tokens | 320.4 ms | 322.9 ms | 241.0 ms |
+| Prefill, 16,386 tokens | 752.6 ms | 762.3 ms | 559.0 ms |
+| Decode step, batch 1 | 10.2 ms | 10.1 ms | 7.8 ms |
 | Decode step, batch 4 | 10.3 ms | 10.3 ms | 8.0 ms |
-| Decode step, batch 16 | 11.0 ms | 11.0 ms | 8.4 ms |
+| Decode step, batch 16 | 11.0 ms | 11.0 ms | 8.5 ms |
 | Decode step, batch 32 | 11.9 ms | 11.9 ms | 9.1 ms |
 
 ## Limitations
