@@ -181,12 +181,12 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 |---|---|---|---|---|---|---|---|
 | P0.1 | Merge the `hybrid` branch | Rishi | none | none | `hybrid` | Merged | #27 |
 | P0.2 | Publish this plan and invite Vidhi | Rishi | none | P0.1 | `main` | In progress | |
-| P0.3 | Environment setup and golden baseline | Vidhi | none | P0.2 | none | Blocked | |
-| A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | Blocked | |
+| P0.3 | Environment setup and golden baseline | Vidhi | none | P0.2 | none | Done | |
+| A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | In progress | |
 | A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | Blocked | |
 | A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Blocked | |
 | A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Blocked | |
-| B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Blocked | |
+| B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Ready | |
 | B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | Blocked | |
 | B3 | Kernel-shape variants | Rishi | Vidhi | B1 | `truth-kernels` | Blocked | |
 | B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | Blocked | |
