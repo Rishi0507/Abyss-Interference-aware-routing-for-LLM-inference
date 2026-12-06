@@ -252,10 +252,10 @@ The test `TestAbyssPricesTheStallOnRunningStreams` in `internal/policy/policy_te
 - Replica 0 holds the first 30 of 60 prompt blocks of an incoming 30,920-token prompt in its prefix cache and is decoding 48 streams with a per-token objective of 24 ms. They currently produce about one token every 21 ms.
 - Replica 1 is idle and has nothing cached.
 
-The twin predicts a time to first token of 2.05 s on replica 0 and 2.78 s on replica 1, against an objective of 5.6 s. The own risk is 0.001 on replica 0 and 0.014 on replica 1, so the own-cost rule selects replica 0. Placing the prompt there prefills its 15,560 uncached tokens in the same steps as the 48 decodes, and the rollouts estimate that 20.4 of the 48 streams are pushed past their objective. The prices are
+The twin predicts a time to first token of 1.82 s on replica 0 and 2.78 s on replica 1, against an objective of 5.6 s. The own risk is 0.0003 on replica 0 and 0.014 on replica 1, so the own-cost rule selects replica 0. Placing the prompt there prefills its 15,560 uncached tokens in the same steps as the 48 decodes, and the rollouts estimate that 17.5 of the 48 streams are pushed past their objective. The prices are
 
 ```math
-\mathrm{price}_0 = 20.76, \qquad \mathrm{price}_1 = 0.04,
+\mathrm{price}_0 = 17.83, \qquad \mathrm{price}_1 = 0.04,
 ```
 
 so Abyss selects replica 1. With a 200 ms decode objective the externality on replica 0 falls to zero and the latency tie-breaker decides.
