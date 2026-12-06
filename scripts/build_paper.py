@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from report import (EXISTING, HEURISTIC, INLINE, LABELS, MISMATCH, PRESETS, ROBUST_GROUPS, TARGETS, TITLES, Data, at, best, cap_text, capacity_rows,
-                    capacity_sentence, fleet_text, headline_sentence, join, label, loc, low_load_sentence, mismatch_sentence, native, pct, phrase, pts_,
+                    capacity_sentence, fleet_text, headline_sentence, hybrid_rows, hybrid_sentence, hybrid_summary, join, label, loc, low_load_sentence, mismatch_sentence, native, pct, phrase, pts_,
                     role_shares, roles_eval, scales, scaling_sentence, sec, sensitivity_sentence, tuned_counts)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,7 +50,7 @@ def cite(*keys):
 
 
 FIGS = ["architecture", "attainment", "tuned", "sensitivity", "ablation", "robustness", "replica-roles", "decision-time", "calibration"]
-TABS = ["workloads", "main", "capacity", "robust", "scaling"]
+TABS = ["workloads", "main", "capacity", "robust", "hybrid", "scaling"]
 
 
 def F(name):
@@ -131,13 +131,27 @@ def build(D):
     else:
         heur_abs = (f"A size-interval heuristic that sends every prompt above a tuned length cutoff to dedicated replicas is the strongest alternative; Abyss is ahead of it by {pts_(min(hx_gaps.values()))} to {pts_(max(hx_gaps.values()))} points. ")
 
+    hy = hybrid_summary(D) if D.hybrid else None
+    hy_abs = ""
+    if hy and min(hy["diffs"]) > -0.005:
+        hy_abs = (f"Running Abyss's pricing inside the heuristic's pools matches or beats the heuristic with the same cutoff in all {len(hy['diffs'])} held-out comparisons, "
+                  f"by up to {100 * max(hy['diffs']):.0f} points, but inherits its dependence on the cutoff. ")
+    ceil = []
+    for p in PRESETS:
+        pts = D.main[p]["points"]
+        top = max((x for x in pts if x["scale"] == low), key=lambda x: x["attainment"])
+        ceil.append((top["attainment"], p, top["policy"]))
+    worst = min(ceil)
+    wr = D.run(worst[1], worst[2], low)["summary"]
+    miss = "TPOT" if wr["tpot_attainment"] < wr["ttft_attainment"] else "TTFT"
+
     css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "paper.css"), encoding="utf-8").read()
     body = []
     A = body.append
 
     A('<header class="title">')
     A("<h1>Abyss: Pricing the Externalities of Request Placement in LLM Inference Fleets</h1>")
-    A('<div class="authors">Preprint draft, October 2026. Code and results: github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference</div>')
+    A('<div class="authors">Preprint draft, December 2026. Code and results: github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference</div>')
     A("</header>")
 
     A('<section class="abstract"><h2>Abstract</h2><p>')
@@ -145,7 +159,7 @@ def build(D):
       "They ignore what the placement costs everyone else, chiefly the stall a long prefill imposes on decode streams already running on the replica, and the value of the cached prefixes it evicts. "
       "We present Abyss, a router that prices these externalities for every request. Abyss keeps a twin of each replica's scheduler, paged KV memory and prefix cache, synchronized and speed-calibrated from the token streams the router already proxies, and charges each candidate placement the request's own probability of missing its latency objectives, plus the change in the miss probabilities of co-located requests estimated from two counterfactual rollouts, plus the expected cost of rebuilding evicted cache blocks. "
       f"In a simulator that replays public production traces from the Kimi service and synthetic agent workloads, with baseline parameters tuned on held-out trace windows, Abyss meets both latency objectives for {pct(min(pig_vals), 0)} to {pct(max(pig_vals), 0)} of requests at the reference load, against {pct(min(ex_vals), 0)} to {pct(max(ex_vals), 0)} for the best existing router. "
-      + heur_abs +
+      + heur_abs + hy_abs +
       f"With spare capacity the fixed cutoff is a handicap, and at {low:g}x load Abyss reaches {pct(min(low_pig), 0)} to {pct(max(low_pig), 0)} against {pct(min(low_heur), 0)} to {pct(max(low_heur), 0)} for the heuristic with default parameters. "
       f"The margins depend on the latency objectives, and when the replica model errs in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace falls from {pct(base_pig, 0)} to as low as {pct(min(mm_pig), 0)}. "
       "All results are from simulation; we release the gateway, the simulator and a calibration tool so they can be checked on GPUs.")
@@ -161,12 +175,13 @@ def build(D):
       "<li>A formulation of LLM request routing as marginal-cost placement, with an explicit price for the interference a placement imposes on co-located requests and for the cache it evicts.</li>"
       "<li>A router that estimates those prices from counterfactual rollouts of per-replica twins, kept synchronized and calibrated from the response streams alone, so it needs no changes to the inference servers.</li>"
       f"<li>An open implementation: an OpenAI-compatible gateway, a deterministic fleet simulator with a vLLM V1 style engine model, ten baseline routers, an emulated inference server and a calibration tool, in about {n_loc['go'] // 100 * 100:,} lines of Go plus tests and a dashboard.</li>"
+      + ("<li>A combination that prices placements inside size-interval pools and matches or beats the heuristic with the same cutoff on held-out data.</li>" if hy_abs else "") +
       "<li>An evaluation on public production traces and synthetic agent workloads, against default and held-out-tuned baselines including a size-interval heuristic, with sustained-load, objective-sensitivity, ablation, model-error and scaling measurements.</li></ul>")
 
     A("<h2>2 Background and motivation</h2>")
     A(f"<p><b>Serving engines.</b> Engines such as vLLM {cite('kwon')} and SGLang {cite('sglang')} run each replica as an iteration-level scheduler. Each step processes a token budget shared by running decodes and chunks of waiting prompts {cite('sarathi')}. KV memory is paged, and full blocks of computed prompt are kept in a prefix cache with least-recently-used eviction, optionally backed by host memory {cite('mooncake')}. Disaggregated systems separate prefill and decode onto different replicas to avoid interference {cite('distserve', 'splitwise')}; Abyss targets the common colocated case.</p>")
     A(f"<p><b>Routers.</b> Besides the production routers above, research systems balance prefix affinity against load {cite('preble', 'dualmap', 'cacheroute')}, predict per-request latency or output length {cite('astrolabe', 'lodestar', 'llmdpred')}, or migrate requests after placement {cite('llumnix')}. A recent study models disaggregated serving as a set of games and switches globally between cache affinity and load balancing near saturation {cite('poa')}. Abyss differs in pricing each placement's externality explicitly, per request and per replica.</p>")
-    A("<p><b>An example.</b> Two replicas of Llama 3.1 70B on four H100s each. Replica 0 holds half of an incoming 30,920-token prompt in its prefix cache and is decoding 48 streams with a 24 ms per-token objective; replica 1 is idle. Abyss's twin predicts 2.05 s to first token on replica 0 and 2.78 s on replica 1, and the request's own miss probability is lower on replica 0, so a selfish router picks it. Prefilling the remaining 15,560 tokens there pushes an estimated 20.4 of the 48 streams past their objective, so Abyss places the request on replica 1. The case is a unit test in the repository.</p>")
+    A("<p><b>An example.</b> Two replicas of Llama 3.1 70B on four H100s each. Replica 0 holds half of an incoming 30,920-token prompt in its prefix cache and is decoding 48 streams with a 24 ms per-token objective; replica 1 is idle. Abyss's twin predicts 1.82 s to first token on replica 0 and 2.78 s on replica 1, and the request's own miss probability is lower on replica 0, so a selfish router picks it. Prefilling the remaining 15,560 tokens there pushes an estimated 17.5 of the 48 streams past their objective, so Abyss places the request on replica 1. The case is a unit test in the repository.</p>")
 
     A("<h2>3 Problem</h2>")
     A("<p>Request <i>j</i> has a time-to-first-token objective <i>T<sub>j</sub></i> and a time-per-output-token objective <i>P<sub>j</sub></i>. Let <i>M<sub>j</sub></i> = 1 if it misses either, including abandonment. The router minimizes the expected weighted number of misses, <i>E</i>[&Sigma;<sub><i>j</i></sub> <i>w<sub>j</sub></i> <i>M<sub>j</sub></i>], which maximizes goodput. When request <i>q</i> arrives, the own-cost rule places it on the replica minimizing <i>E</i>[<i>M<sub>q</sub></i>]. The marginal-cost rule minimizes</p>")
@@ -214,7 +229,7 @@ def build(D):
         for p, pig, (c, pol) in capacity_rows(D, t):
             crows.append([f"{pct(t, 0)}", TITLES[p], f"<b>{html.escape(cap_text(pig))}</b>", f"{html.escape(cap_text(c))} ({html.escape(label(pol))})"])
     A(tab("capacity", "Highest load, as a multiple of the reference rate, at which at least the target share of requests meets both objectives, default parameters, interpolated between tested loads.", table(["Target", "Workload", "Abyss", "Best other policy"], crows)))
-    A(f"<p>Attainment at a single load mixes up two questions: how much traffic a fleet can carry and how it degrades beyond that. {T('capacity')} answers the first. {capacity_sentence(D)}</p>")
+    A(f"<p>Attainment at a single load mixes up two questions: how much traffic a fleet can carry and how it degrades beyond that. {T('capacity')} answers the first. {capacity_sentence(D)} Higher targets are out of reach: even at {low:g}× the reference rate the best policy meets both objectives for {pct(min(ceil)[0], 0)} to {pct(max(ceil)[0], 0)} of requests, and on {INLINE[worst[1]]} the remaining misses at that load are mostly {miss} misses.</p>")
 
     if D.sens:
         A("<h3>6.3 Sensitivity to the objectives</h3>")
@@ -262,7 +277,17 @@ def build(D):
         total = sum(b["requests"] for b in lr["summary"]["length_attainment"])
         A(f"<p><b>Who pays.</b> Abyss maximizes the count of requests meeting their objectives, so the most expensive requests gain least: prompts above 64k tokens ({pct(lb['requests'] / total, 0)} of the window) meet their objectives {pct(lb['attainment'], 0)} of the time at the reference rate. The size-interval heuristic gives up on almost every prompt above its cutoff, which is why its token-weighted attainment trails its request count. Fairness-oriented scheduling {cite('vtc')} could be layered on through per-request weights.</p>")
 
-    A("<h3>6.7 Prediction accuracy and overhead</h3>")
+    if hy:
+        A("<h3>6.7 Pricing inside size pools</h3>")
+        hrows2 = []
+        for r in hybrid_rows(D, 1):
+            vals = [r["abyss"], r["pool"], r["pool_tuned"], r["sita"], r["sita_tuned"]]
+            top = max(v["attainment"] for v in vals)
+            hrows2.append([TITLES[r["preset"]]] + [f"<b>{pct(v['attainment'])}</b>" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals])
+        A(tab("hybrid", "Held-out attainment at the reference rate. Abyss in pools runs Abyss's pricing inside the size-interval pools, with the heuristic's default cutoff or the cutoff tuned for the heuristic on the tuning window.", table(["Workload", "Abyss", "Abyss in pools, default", "Abyss in pools, tuned cutoff", "Size-interval, default", "Size-interval, tuned"], hrows2), wide=True))
+        A(f"<p>If the gain comes mostly from keeping long prefills away from latency-sensitive traffic, pools and pricing should combine. Abyss in size pools splits the fleet into the heuristic's pools and runs Abyss's pricing inside the request's pool, falling back to the whole fleet if that pool has no healthy replica ({T('hybrid')}). {hybrid_sentence(D)} The tuned and default settings of the heuristic in {T('main')} hide this, since the table takes the better of the two on held-out data.</p>")
+
+    A("<h3>6.8 Prediction accuracy and overhead</h3>")
     errs = []
     for p in PRESETS:
         if p in D.main:
@@ -281,7 +306,7 @@ def build(D):
 
     if D.calib:
         c = D.calib
-        A("<h3>6.8 Calibration</h3>")
+        A("<h3>6.9 Calibration</h3>")
         A(f"<p>To check the calibration path, we ran <code>abyss calibrate</code> against an emulated H100 secretly configured to run 30% slower than its model. The default model's median timing error was {pct(c['default_median_abs_rel_error'], 0)}; after fitting it was {pct(c['median_abs_rel_error'])} (maximum {pct(c['max_abs_rel_error'])}, {F('calibration')}). This verifies the measurement and fitting procedure. Because the emulator uses the same model family, it does not show that the model fits real GPUs, which remains to be measured.</p>")
         A(fig("calibration", "Measured, fitted and default step times relative to the measurement."))
 
@@ -289,7 +314,7 @@ def build(D):
     A(f"<p>Prefix-aware routing in production combines cache affinity with load signals {cite('llmdprefix', 'dynamo')}. Preble balances prefix reuse against load with an exploit-or-explore rule and accounts for eviction cost {cite('preble')}; DualMap maps prefixes to two candidate instances and chooses between them {cite('dualmap')}; CacheRoute plans a periodic routing table that balances affinity against expected load {cite('cacheroute')}. Astrolabe and Lodestar use predicted or learned performance to guide dispatch {cite('astrolabe', 'lodestar')}, and llm-d's predicted-latency scheduler picks the best-fitting replica by predicted headroom {cite('llmdpred')}. These systems optimize for the incoming request or for aggregate balance; Abyss prices the per-request externality on co-located requests. Llumnix migrates requests after placement {cite('llumnix')}, which is complementary. Disaggregation removes prefill and decode interference by construction {cite('distserve', 'splitwise')}, at the cost of transferring KV state; Abyss reduces interference within colocated fleets. Vidur simulates single-replica serving for configuration search {cite('vidur')}; Abyss's simulator models fleets and routing. Load balancing theory offers power-of-two choices {cite('p2c')}, bounded-load hashing {cite('chwbl')} and size-based assignment {cite('sita')}, the last of which is a strong baseline here, and congestion games supply the marginal-cost principle {cite('pigou1920', 'beckmann', 'roughgarden')}; a recent study applies price-of-anarchy analysis to disaggregated inference {cite('poa')}.</p>")
 
     A("<h2>8 Limitations</h2>")
-    A("<p>All headline results come from simulation. The engine and step-time models follow vLLM V1 and published accelerator specifications with assumed efficiencies and have not been validated against GPUs; the repository includes a procedure and scripts to run the same comparison on real vLLM servers. Abyss's twin and the simulated replicas share code, so structural differences between a twin and a real engine are not represented; the model-error experiments cover speed errors only. The size of Abyss's lead depends on the operating point and on the latency objectives, and at the reference rate the existing routers already miss most objectives. Baselines are reimplementations. The objective counts requests, which favors short ones. The gateway identifies prompts by bytes rather than tokens. Under overload Abyss concentrates misses on few requests, which hit the client abandonment limit. Decision cost grows with fleet size; the shortlist bounds it but loses attainment on large fleets, so parallel pricing is the practical option there.</p>")
+    A("<p>All headline results come from simulation. The engine and step-time models follow vLLM V1 and published accelerator specifications with assumed efficiencies and have not been validated against GPUs; the repository includes a procedure and scripts to run the same comparison on real vLLM servers. Abyss's twin and the simulated replicas share code, so structural differences between a twin and a real engine are not represented; the model-error experiments cover speed errors only. The size of Abyss's lead depends on the operating point and on the latency objectives, and at the reference rate the existing routers already miss most objectives. Baselines are reimplementations. The objective counts requests, which favors short ones. The gateway identifies prompts by bytes rather than tokens. Under overload Abyss concentrates misses on few requests, which hit the client abandonment limit. Abyss in size pools inherits the heuristic's cutoff, and no single policy we evaluated leads on every workload. Decision cost grows with fleet size; the shortlist bounds it but loses attainment on large fleets, so parallel pricing is the practical option there.</p>")
 
     A("<h2>9 Conclusion</h2>")
     if behind:
@@ -298,7 +323,7 @@ def build(D):
     else:
         verdict = ("A size-interval heuristic that isolates long prompts by rule recovers part of that gain near capacity, at the cost of the long prompts and of attainment at lower load. "
                    "Much of the benefit therefore comes from keeping long prefills away from latency-sensitive traffic; what pricing adds is doing so adaptively.")
-    A(f"<p>Routing a request to the replica that is best for it alone ignores what the placement costs the requests already running there. Pricing that cost explicitly, using counterfactual rollouts of calibrated replica twins, meets latency objectives for more requests than the production and research routers we compared it with in simulation, with default and tuned parameters. {verdict} The next step is to confirm these results on GPU servers.</p>")
+    A(f"<p>Routing a request to the replica that is best for it alone ignores what the placement costs the requests already running there. Pricing that cost explicitly, using counterfactual rollouts of calibrated replica twins, meets latency objectives for more requests than the production and research routers we compared it with in simulation, with default and tuned parameters. {verdict} {("Pricing inside the heuristic's pools combines the two and leads on " + join([INLINE[p] for p, g, _ in hy["wins"] if g > 0.005]) + ", but a cutoff still has to be chosen. ") if hy and any(g > 0.005 for _, g, _ in hy["wins"]) else ""}The next step is to confirm these results on GPU servers.</p>")
 
     A('<h2>References</h2><ol class="refs">' + "".join(f"<li>{html.escape(t)}</li>" for _, t in REFS) + "</ol>")
     A("</div>")

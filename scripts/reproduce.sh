@@ -3,6 +3,7 @@ set -e
 sh scripts/run-benchmarks.sh
 sh scripts/run-ablations.sh
 sh scripts/run-tuning.sh
+sh scripts/run-hybrid.sh
 sh scripts/run-robustness.sh
 sh scripts/run-sensitivity.sh
 sh scripts/run-scaling.sh

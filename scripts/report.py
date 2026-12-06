@@ -42,6 +42,7 @@ LABELS = {
     "abyss-oracle": "Known output lengths",
     "abyss-late-binding": "With late binding",
     "abyss-shed": "With admission control",
+    "abyss-pool": "Abyss in size pools",
 }
 ORDER = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"]
 EXISTING = ["llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "round-robin", "least-request", "chwbl"]
@@ -115,7 +116,7 @@ def label(spec):
     base = LABELS.get(name, name)
     if not args:
         return base
-    if name == "sita":
+    if name in ("sita", "abyss-pool"):
         cut, n = args.split(",")
         k = int(float(cut)) // 1024
         n = int(float(n))
@@ -228,6 +229,7 @@ class Data:
         for n in [8, 16, 32, 64]:
             if exists(os.path.join("scaling", f"replicas-{n}.json")):
                 self.scaling[n] = load(os.path.join("scaling", f"replicas-{n}.json"))
+        self.hybrid = {p: load(os.path.join("hybrid", p + ".json")) for p in PRESETS if exists(os.path.join("hybrid", p + ".json"))}
         self.micro = load("microbench.json") if exists("microbench.json") else None
         cal = sorted(os.listdir(os.path.join(RES, "calibration"))) if os.path.isdir(os.path.join(RES, "calibration")) else []
         self.calib = load(os.path.join("calibration", cal[0])) if cal else None
@@ -375,6 +377,77 @@ def low_load_sentence(D):
             f"the size-interval heuristic with default parameters for {pct(min(heur), 0)} to {pct(max(heur), 0)}, and the best other policy for {pct(min(ex), 0)} to {pct(max(ex), 0)}.")
 
 
+def hybrid_rows(D, s):
+    out = []
+    for p in PRESETS:
+        if p not in D.hybrid:
+            continue
+        pts = D.hybrid[p]["points"]
+        tuned = D.choice(p, "sita") or "sita"
+        pooled = tuned.replace("sita", "abyss-pool", 1)
+        out.append({"preset": p, "abyss": at(pts, "abyss", s), "pool": at(pts, "abyss-pool", s), "pool_tuned": at(pts, pooled, s),
+                    "sita": at(pts, "sita", s), "sita_tuned": at(pts, tuned, s), "tuned": tuned})
+    return out
+
+
+def hybrid_summary(D):
+    diffs, wins = [], []
+    for s in scales(next(iter(D.hybrid.values()))["points"]):
+        for r in hybrid_rows(D, s):
+            pairs = [(r["pool"], r["sita"])]
+            if (r["pool_tuned"]["attainment"], r["sita_tuned"]["attainment"]) != (r["pool"]["attainment"], r["sita"]["attainment"]):
+                pairs.append((r["pool_tuned"], r["sita_tuned"]))
+            diffs += [a["attainment"] - b["attainment"] for a, b in pairs]
+    for r in hybrid_rows(D, 1):
+        top = max([r["abyss"], r["sita"], r["sita_tuned"]], key=lambda x: x["attainment"])
+        wins.append((r["preset"], r["pool_tuned"]["attainment"] - top["attainment"], top["policy"]))
+    drop = None
+    for p in D.hybrid:
+        t = D.tuned.get(p)
+        ch = next((c for c in t["choices"] if c["family"] == "sita"), None) if t else None
+        if not ch:
+            continue
+        held = [x["attainment"] for x in t["evaluation"]["points"] if x["policy"] == ch["best"]]
+        d = (p, ch["tuning_attainment"], sum(held) / len(held))
+        if drop is None or d[1] - d[2] > drop[1] - drop[2]:
+            drop = d
+    return {"diffs": diffs, "wins": wins, "drop": drop}
+
+
+def hybrid_sentence(D):
+    if not D.hybrid:
+        return ""
+    h = hybrid_summary(D)
+    d = h["diffs"]
+    ahead = [p for p, g, _ in h["wins"] if g > 0.005]
+    lead = {}
+    for p, g, t in h["wins"]:
+        if g < -0.005:
+            lead.setdefault(t, []).append(INLINE[p])
+    behind = [f"{phrase(t) if t != 'abyss' else 'plain Abyss'} on {join(ps)}" for t, ps in lead.items()]
+    if min(d) > -0.005:
+        out = f"With the same cutoff and pools, pricing inside the pools matches or beats least work inside the pools in all {len(d)} distinct held-out comparisons, by up to {100 * max(d):.1f} points. "
+    else:
+        out = f"With the same cutoff and pools, pricing inside the pools differs from least work inside the pools by {100 * min(d):+.1f} to {100 * max(d):+.1f} points across {len(d)} distinct held-out comparisons. "
+    out += f"With the cutoff tuned for the size-interval heuristic, the combination leads every other policy at the reference rate on {join([INLINE[x] for x in ahead]) or 'no workload'}"
+    if behind:
+        out += f" and trails {join(behind)}"
+    p, tune, held = h["drop"]
+    return (out + f". The cutoff remains the weak point: the size-interval setting tuned on one window of {INLINE[p]} meets both objectives for {pct(tune, 0)} of requests there "
+            f"and for {pct(held, 0)} on the held-out windows.")
+
+
+def md_hybrid(D):
+    out = ["| Workload | Load | Abyss | Abyss in pools, default | Abyss in pools, tuned cutoff | Size-interval, default | Size-interval, tuned |", "|---|---|---|---|---|---|---|"]
+    for s in scales(next(iter(D.hybrid.values()))["points"]):
+        for r in hybrid_rows(D, s):
+            vals = [r["abyss"], r["pool"], r["pool_tuned"], r["sita"], r["sita_tuned"]]
+            top = max(v["attainment"] for v in vals)
+            cells = [f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
+            out.append(f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells) + " |")
+    return "\n".join(out)
+
+
 def capacity_rows(D, target):
     out = []
     for p in PRESETS:
@@ -441,6 +514,7 @@ def update_readme(D):
         "ablation": ablation_sentence(D),
         "roles": roles_sentence(D),
         "fairness": fairness_sentence(D),
+        "hybrid": hybrid_sentence(D),
     }
     for key, text in blocks.items():
         pat = r"<!-- " + key + r" -->.*?<!-- /" + key + r" -->"
@@ -814,6 +888,14 @@ def write_evaluation(D):
         "![Tuned baselines](figures/tuned.svg)",
         "",
         md_tuned(D),
+        "## Pricing inside size pools",
+        "",
+        "Abyss in size pools splits the fleet into the size-interval heuristic's pools and runs Abyss's pricing inside the request's pool. It uses the heuristic's default cutoff, or the cutoff tuned for the heuristic on the tuning window, and is evaluated on the same held-out windows.",
+        "",
+        hybrid_sentence(D),
+        "",
+        md_hybrid(D) if D.hybrid else "",
+        "",
         "## Sensitivity to the latency objectives",
         "",
         "The production traces rerun with looser objectives, and with the TPOT objective applied only to responses of at least 16 tokens. A single long prefill step can push the mean TPOT of a very short response past its objective, so the last variant measures how much of the result depends on such responses. The size-interval column is the best of five settings in hindsight (default, tuned on the reference objectives, two fixed cutoffs, and least work), which favors the heuristic.",
@@ -893,6 +975,7 @@ def write_evaluation(D):
         "- Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.",
         "- Request-count objective: optimizing the number of requests that meet their objectives favors short requests, as the length tables show.",
         "- Prompt identity in the gateway: hashing rendered prompt bytes instead of tokens is approximate and affects every cache-aware policy.",
+        "- Cutoff dependence: Abyss in size pools inherits the heuristic's cutoff, and no single policy here leads on every workload.",
         "- Tail latency under overload: Abyss concentrates the cost of overload on few requests, which reach the client abandonment limit.",
         "",
     ]
