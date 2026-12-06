@@ -26,6 +26,8 @@ type AbyssConfig struct {
 	Explain      bool    `json:"explain"`
 	Parallel     bool    `json:"parallel"`
 	Candidates   int     `json:"candidates"`
+	PoolCutoff   int     `json:"pool_cutoff"`
+	PoolLong     int     `json:"pool_long"`
 }
 
 func DefaultAbyss() AbyssConfig {
@@ -60,6 +62,15 @@ func init() {
 	variant("abyss-oracle", func(c *AbyssConfig) { c.Oracle = true })
 	variant("abyss-k8", func(c *AbyssConfig) { c.Candidates = 8 })
 	variant("abyss-k4", func(c *AbyssConfig) { c.Candidates = 4 })
+	variant("abyss-pool", func(c *AbyssConfig) { c.PoolCutoff, c.PoolLong = 16384, -1 })
+	registerParams("abyss-pool", func(seed uint64, a []float64) (Policy, error) {
+		if err := want(a, 2); err != nil {
+			return nil, err
+		}
+		c := DefaultAbyss()
+		c.PoolCutoff, c.PoolLong = int(a[0]), int(a[1])
+		return NewAbyss("abyss-pool", c), nil
+	})
 }
 
 type Abyss struct {
@@ -69,13 +80,19 @@ type Abyss struct {
 	lengths *lengthModel
 	pop     *reuseModel
 	refSLO  float64
+	pools   *sita
 }
 
 func NewAbyss(name string, cfg AbyssConfig) *Abyss {
-	return &Abyss{cfg: cfg, name: name, lengths: newLengthModel(256), pop: newReuseModel(3600)}
+	p := &Abyss{cfg: cfg, name: name, lengths: newLengthModel(256), pop: newReuseModel(3600)}
+	if cfg.PoolCutoff > 0 {
+		p.pools = &sita{cutoff: cfg.PoolCutoff, long: cfg.PoolLong}
+	}
+	return p
 }
 
 func (p *Abyss) Name() string        { return p.name }
+func (p *Abyss) setName(s string)    { p.name = s }
 func (p *Abyss) Config() AbyssConfig { return p.cfg }
 func (p *Abyss) SetExplain(on bool)  { p.cfg.Explain = on }
 func (p *Abyss) SetParallel(on bool) { p.cfg.Parallel = on }
@@ -153,7 +170,7 @@ func (p *Abyss) Predict(f *Fleet, r *Request) []Cost {
 			healthy = append(healthy, b)
 		}
 	}
-	cands := p.shortlist(healthy, r)
+	cands := p.shortlist(p.pool(f, healthy, r), r)
 	costs := make([]Cost, len(cands))
 	if p.cfg.Parallel && len(cands) > 1 {
 		var wg sync.WaitGroup
@@ -174,6 +191,24 @@ func (p *Abyss) Predict(f *Fleet, r *Request) []Cost {
 		}
 	}
 	return costs
+}
+
+func (p *Abyss) pool(f *Fleet, bs []*Backend, r *Request) []*Backend {
+	if p.pools == nil {
+		return bs
+	}
+	p.pools.ensure(f)
+	long := r.Input > p.cfg.PoolCutoff
+	var out []*Backend
+	for _, b := range bs {
+		if p.pools.pool[b.Index] == long {
+			out = append(out, b)
+		}
+	}
+	if len(out) == 0 {
+		return bs
+	}
+	return out
 }
 
 func (p *Abyss) shortlist(bs []*Backend, r *Request) []*Backend {

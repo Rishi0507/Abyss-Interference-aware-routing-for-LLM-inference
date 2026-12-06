@@ -219,6 +219,7 @@ export const policyLabel: Record<string, string> = {
   "abyss-late-binding": "Abyss with late binding",
   "abyss-oracle": "Abyss with known output lengths",
   "abyss-shed": "Abyss with admission control",
+  "abyss-pool": "Abyss in size pools",
 };
 
 export const policyOrder = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"];

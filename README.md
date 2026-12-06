@@ -69,25 +69,27 @@ Loads are multiples of a reference rate: each trace's own arrival rate replayed 
 <!-- results-table -->
 | Workload | Fleet | Abyss | Best existing router | Size-interval heuristic | Abyss, by prompt tokens | Heuristic, by prompt tokens |
 |---|---|---|---|---|---|---|
-| Mooncake conversation trace, Llama 3.1 70B | 4 × H100 TP4 | **76.4%** | 14.0% (llm-d predicted latency) | 74.4% (default settings) | **57.9%** | 38.5% |
-| Mooncake tool and agent trace, Llama 3.1 70B | 4 × H100 TP4 | 76.3% | 41.7% (Preble-style) | **77.3%** (default settings) | **61.6%** | 54.3% |
-| Coding agent sessions, Llama 3.1 8B | 8 × H100 | **72.6%** | 19.0% (Preble-style) | 65.9% (40k cutoff, 1 long replica) | **60.2%** | 44.5% |
-| Chat, agent and RAG mix, Qwen3 32B | 2 × H100 TP2, 2 × A100 TP2, 2 × L40S TP4 | 76.3% | 49.0% (Preble-style) | **84.2%** (32k cutoff, 1 long replica) | 34.9% | **43.2%** |
+| Mooncake conversation trace, Llama 3.1 70B | 4 × H100 TP4 | **75.4%** | 14.0% (llm-d predicted latency) | 74.4% (default settings) | **55.9%** | 38.5% |
+| Mooncake tool and agent trace, Llama 3.1 70B | 4 × H100 TP4 | 75.7% | 41.7% (Preble-style) | **77.3%** (default settings) | **61.4%** | 54.3% |
+| Coding agent sessions, Llama 3.1 8B | 8 × H100 | **71.9%** | 19.0% (Preble-style) | 65.9% (40k cutoff, 1 long replica) | **59.3%** | 44.5% |
+| Chat, agent and RAG mix, Qwen3 32B | 2 × H100 TP2, 2 × A100 TP2, 2 × L40S TP4 | 75.6% | 49.0% (Preble-style) | **84.2%** (32k cutoff, 1 long replica) | 33.5% | **43.2%** |
 <!-- /results-table -->
 
-<!-- headline -->Against the best existing router on each workload, Abyss is ahead by 27 to 62 points at the reference rate. The strongest alternative is the size-interval heuristic, which sends every prompt above a length cutoff to dedicated replicas: Abyss is ahead by 2 points on the conversation trace, behind by 1 point on the tool and agent trace, ahead by 7 points on the coding agent sessions and behind by 8 points on the mixed-GPU fleet. The heuristic gives up on nearly every prompt above its cutoff; weighted by prompt tokens, Abyss is ahead of it on three of four workloads (the conversation trace, the tool and agent trace and the coding agent sessions).<!-- /headline --> <!-- low-load -->With spare capacity the fixed cutoff is a handicap. At 0.25× the reference rate Abyss meets both objectives for 84% to 98% of requests, the size-interval heuristic with default parameters for 22% to 82%, and the best other policy for 78% to 95%.<!-- /low-load -->
+<!-- headline -->Against the best existing router on each workload, Abyss is ahead by 27 to 61 points at the reference rate. The strongest alternative is the size-interval heuristic, which sends every prompt above a length cutoff to dedicated replicas: Abyss is ahead by 1 point on the conversation trace, behind by 2 points on the tool and agent trace, ahead by 6 points on the coding agent sessions and behind by 9 points on the mixed-GPU fleet. The heuristic gives up on nearly every prompt above its cutoff; weighted by prompt tokens, Abyss is ahead of it on three of four workloads (the conversation trace, the tool and agent trace and the coding agent sessions).<!-- /headline --> <!-- low-load -->With spare capacity the fixed cutoff is a handicap. At 0.25× the reference rate Abyss meets both objectives for 84% to 98% of requests, the size-interval heuristic with default parameters for 22% to 82%, and the best other policy for 78% to 95%.<!-- /low-load -->
 
-<!-- capacity -->Measured as the highest load at which at least 80% of requests meet both objectives, Abyss sustains 0.66× (2.02 req/s) against 0.57× (1.73 req/s) for the selfish twin on the conversation trace; 0.51× (3.11 req/s) against 0.38× (2.30 req/s) for the size-interval heuristic on the tool and agent trace; 0.79× (8.64 req/s) against 0.27× (2.97 req/s) for the selfish twin on the coding agent sessions; 0.90× (6.37 req/s) against 0.59× (4.18 req/s) for the llm-d scorer on the mixed-GPU fleet. Loads are multiples of the reference rate, interpolated between the tested levels.<!-- /capacity -->
+<!-- capacity -->Measured as the highest load at which at least 80% of requests meet both objectives, Abyss sustains 0.67× (2.03 req/s) against 0.57× (1.73 req/s) for the selfish twin on the conversation trace; 0.51× (3.10 req/s) against 0.38× (2.30 req/s) for the size-interval heuristic on the tool and agent trace; 0.78× (8.57 req/s) against 0.27× (2.96 req/s) for the selfish twin on the coding agent sessions; 0.89× (6.28 req/s) against 0.59× (4.18 req/s) for the llm-d scorer on the mixed-GPU fleet. Loads are multiples of the reference rate, interpolated between the tested levels.<!-- /capacity -->
 
-<!-- sensitivity -->The comparison depends on the latency objectives. Across six variants of the objectives on the two production traces at the reference rate, Abyss's difference from the best existing router ranges from +30 to +65 points, and from the best size-interval setting from -7 to +7 points.<!-- /sensitivity --> <!-- mismatch -->Abyss's replica model is the same code as the simulated servers. When the servers' real prefill or decode speed departs from the model in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace at the reference rate ranges from 67.8% to 80.2% (77.2% with an exact model), its median TTFT prediction error stays between 13% and 15%, and its difference from the size-interval heuristic ranges from -1 to +5 points.<!-- /mismatch -->
+<!-- sensitivity -->The comparison depends on the latency objectives. Across six variants of the objectives on the two production traces at the reference rate, Abyss's difference from the best existing router ranges from +30 to +66 points, and from the best size-interval setting from -7 to +7 points.<!-- /sensitivity --> <!-- mismatch -->Abyss's replica model is the same code as the simulated servers. When the servers' real prefill or decode speed departs from the model in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace at the reference rate ranges from 68.0% to 80.2% (76.5% with an exact model), its median TTFT prediction error stays between 13% and 15%, and its difference from the size-interval heuristic ranges from -0 to +5 points.<!-- /mismatch -->
 
-<!-- ablation -->The second cost does most of the work: removing it drops Abyss from 77.2% to 17.4% on the conversation trace.<!-- /ablation --> Ranking replicas by the request's own predicted latency alone works at light load but degrades near capacity, because requests that each prefer the same cached replica are placed on it together.
+<!-- ablation -->The second cost does most of the work: removing it drops Abyss from 76.5% to 19.2% on the conversation trace.<!-- /ablation --> Ranking replicas by the request's own predicted latency alone works at light load but degrades near capacity, because requests that each prefer the same cached replica are placed on it together.
 
 <!-- roles -->Abyss ends up giving replicas different jobs without being told to. In the first conversation window at the reference rate, one replica handles 27% of the prompt processing but only 5% of the token generation, so the others can stream responses with fewer interruptions. The size-interval heuristic imposes a similar split by rule.<!-- /roles -->
 
 <p align="center">
   <img src="docs/figures/replica-roles.svg" alt="Share of prefill and decode tokens per replica" width="100%">
 </p>
+
+`abyss-pool` runs Abyss's pricing inside the size-interval pools. <!-- hybrid -->With the same cutoff and pools, pricing inside the pools matches or beats least work inside the pools in all 14 distinct held-out comparisons, by up to 13.5 points. With the cutoff tuned for the size-interval heuristic, the combination leads every other policy at the reference rate on the tool and agent trace and the mixed-GPU fleet and trails plain Abyss on the conversation trace and the coding agent sessions. The cutoff remains the weak point: the size-interval setting tuned on one window of the conversation trace meets both objectives for 79% of requests there and for 64% on the held-out windows.<!-- /hybrid -->
 
 <!-- fairness -->The trade-off is that the longest prompts (over 64k tokens, 3% of the conversation trace) meet their targets 4% of the time under Abyss at the reference rate, against 20% for the llm-d scorer.<!-- /fairness --> The `X-Abyss-Weight` request header sets $w_j$ and lets operators protect such requests. The full method, tuned baselines, ablations, robustness to model error and limitations are in [docs/evaluation.md](docs/evaluation.md).
 
@@ -164,7 +166,7 @@ python scripts/report.py
 python scripts/build_paper.py
 ```
 
-`reproduce.sh` runs the main sweeps, ablations, baseline tuning, robustness and sensitivity runs, the scaling study, the decision-time benchmark, the calibration check and the figures. `report.py` regenerates [docs/evaluation.md](docs/evaluation.md) and the results in this file from `results/`, and `build_paper.py` regenerates the paper. The simulator is deterministic for a given binary, configuration and seed. The full set takes about 75 minutes on a two-core laptop.
+`reproduce.sh` runs the main sweeps, ablations, baseline tuning, the pooled variant, robustness and sensitivity runs, the scaling study, the decision-time benchmark, the calibration check and the figures. `report.py` regenerates [docs/evaluation.md](docs/evaluation.md) and the results in this file from `results/`, and `build_paper.py` regenerates the paper. The simulator is deterministic for a given binary, configuration and seed. The full set takes about 75 minutes on a two-core laptop.
 
 | Command | Purpose |
 |---|---|
@@ -172,6 +174,7 @@ python scripts/build_paper.py
 | `abyss trace --preset NAME` | Workload statistics and replica capacity |
 | `abyss sim --preset NAME --scale X -v` | One traffic level, every policy, per-replica breakdown |
 | `abyss bench --preset NAME --seeds 3` | Full sweep written to `results/NAME.json` |
+| `abyss bench --preset NAME --seed-list 1,2` | Sweep on chosen windows or seeds, for example the held-out ones |
 | `abyss tune --preset NAME` | Grid search of baseline parameters on one window, evaluation on held-out windows |
 | `abyss bench --preset NAME --hidden-gemm 0.73` | Rerun with a model error unknown to the router (also `--hidden-attention`, `--hidden-bandwidth`) |
 | `abyss calibrate --target URL` | Fit the performance model to a real server |
@@ -188,11 +191,12 @@ python scripts/build_paper.py
 | `dynamo` | `prefill_blocks + active_blocks`, lowest wins |
 | `sglang` | Approximate prefix tree per server, shortest queue when load is uneven |
 | `sita` | Size-interval assignment: prompts above a length cutoff go to a dedicated pool, least outstanding work inside each pool |
+| `abyss-pool` | Size-interval pools, Abyss's pricing inside each pool |
 | `least-work` | Replica with the least outstanding prefill work, counting cached tokens |
 | `chwbl` | Consistent hashing on the prompt prefix with a load bound |
 | `least-request`, `p2c`, `round-robin`, `random` | Classic load balancers |
 
-Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3,64,1.5`, `chwbl:1.25` or `sita:32768,1` (cutoff in tokens, replicas in the long pool). Ablation variants: `abyss-no-interference`, `abyss-no-cache`, `abyss-oracle` (true response lengths), `abyss-late-binding`, `abyss-shed` (rejects requests predicted to miss by a wide margin) and `abyss-k8` (prices a shortlist of 8 replicas).
+Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3,64,1.5`, `chwbl:1.25`, `sita:32768,1` or `abyss-pool:32768,1` (cutoff in tokens, replicas in the long pool). Ablation variants: `abyss-no-interference`, `abyss-no-cache`, `abyss-oracle` (true response lengths), `abyss-late-binding`, `abyss-shed` (rejects requests predicted to miss by a wide margin) and `abyss-k8` (prices a shortlist of 8 replicas).
 
 ## Limitations
 
@@ -200,6 +204,7 @@ Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3
 - Abyss's twin and the simulated servers share code, so structural differences between the twin and a real engine are not represented. The robustness section of the evaluation covers speed errors.
 - Baselines are reimplementations from public documentation, evaluated with default and held-out tuned parameters.
 - The objective counts requests, which favors short requests over long ones, as the per-length tables in the evaluation show.
+- `abyss-pool` depends on the size-interval cutoff, and no single policy leads on every workload.
 
 ## Documentation
 
