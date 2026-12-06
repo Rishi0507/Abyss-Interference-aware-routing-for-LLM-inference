@@ -308,6 +308,7 @@ func cmdBench(args []string) error {
 	scales := fs.String("scales", "", "comma separated rate multipliers (default: preset sweep)")
 	out := fs.String("out", "", "output JSON path (default results/<preset>.json)")
 	seeds := fs.Int("seeds", 3, "independent trace windows or generator seeds")
+	seedList := fs.String("seed-list", "", "comma separated windows or seeds to run instead of the first -seeds")
 	parallel := fs.Int("parallel", 0, "simulations to run at once (default: number of CPUs)")
 	timeline := fs.Bool("timeline", true, "record per-bucket timelines")
 	fs.Parse(args)
@@ -322,9 +323,17 @@ func cmdBench(args []string) error {
 			sc = append(sc, v)
 		}
 	}
+	var sl []int
+	for _, s := range splitList(*seedList) {
+		var v int
+		if _, err := fmt.Sscanf(s, "%d", &v); err != nil {
+			return fmt.Errorf("bad seed %q", s)
+		}
+		sl = append(sl, v)
+	}
 	names := splitPolicies(*pols)
 	start := time.Now()
-	sw, err := experiment.RunSweep(p, experiment.Spec{Policies: names, Scales: sc, Seeds: *seeds, Timeline: *timeline, Parallel: *parallel}, func(done, total int, r experiment.Run) {
+	sw, err := experiment.RunSweep(p, experiment.Spec{Policies: names, Scales: sc, Seeds: *seeds, SeedList: sl, Timeline: *timeline, Parallel: *parallel}, func(done, total int, r experiment.Run) {
 		status := "ok"
 		if r.Err != "" {
 			status = r.Err

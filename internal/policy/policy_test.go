@@ -233,6 +233,32 @@ func TestSITASeparatesLongPrompts(t *testing.T) {
 	}
 }
 
+func TestPooledAbyssPricesWithinSizePools(t *testing.T) {
+	p, err := New("abyss-pool:4096,2", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name() != "abyss-pool:4096,2" {
+		t.Fatalf("name %q", p.Name())
+	}
+	f := fleet(t, 4)
+	if d := p.Route(f, request(1, 0, 6000, nil)); d.Backend < 2 {
+		t.Fatalf("long prompt went to %d, want the long pool", d.Backend)
+	}
+	dispatchTo(p, f, request(2, 0, 3000, nil), 0)
+	for i := int64(3); i < 6; i++ {
+		d := p.Route(f, request(i, 0, 1000, nil))
+		if d.Backend >= 2 {
+			t.Fatalf("short prompt went to %d, want the short pool", d.Backend)
+		}
+	}
+	f.Backends[2].Healthy = false
+	f.Backends[3].Healthy = false
+	if d := p.Route(f, request(6, 0, 6000, nil)); d.Action != Dispatch || d.Backend >= 2 {
+		t.Fatalf("with the long pool down a long prompt got %v on %d", d.Action, d.Backend)
+	}
+}
+
 func TestTwinsStartAtTheFirstDecisionTime(t *testing.T) {
 	f := fleet(t, 2)
 	f.Now = 7.5
