@@ -189,8 +189,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Merged | #29 |
 | B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | Merged | #31 |
 | B3 | Kernel-shape variants | Rishi | Vidhi | B1 | `truth-kernels` | Merged | #32 |
-| B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | In review | |
-| I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Blocked | |
+| B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | Merged | #35 |
+| I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Ready | |
 | I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | Blocked | |
 | I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Blocked | |
 | I4 | Final check | Vidhi | none | I3 | none | Blocked | |
