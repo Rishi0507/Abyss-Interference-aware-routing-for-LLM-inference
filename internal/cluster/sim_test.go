@@ -77,6 +77,56 @@ func TestParallelPricingMatchesSerial(t *testing.T) {
 	}
 }
 
+type cfgSpy struct {
+	policy.Policy
+	seen []engine.Config
+}
+
+func (s *cfgSpy) Route(f *policy.Fleet, r *policy.Request) policy.Decision {
+	for _, b := range f.Backends {
+		s.seen = append(s.seen, b.EngineCfg)
+	}
+	return s.Policy.Route(f, r)
+}
+
+func TestTruthOverridesOnlyGroundTruth(t *testing.T) {
+	base := engine.DefaultConfig()
+	var none *TruthConfig
+	if got := none.apply(base); got != base {
+		t.Fatalf("nil overrides changed the config: %+v", got)
+	}
+	tr := &TruthConfig{MaxBatchedTokens: 2048, MaxNumSeqs: 128}
+	if got := tr.apply(base); got.MaxBatchedTokens != 2048 || got.MaxNumSeqs != 128 {
+		t.Fatalf("overrides not applied: %+v", got)
+	}
+
+	w, _ := workload.Generate(workload.Spec{Kind: "mixed", Rate: 6, Duration: 60, Seed: 4})
+	run := func(tr *TruthConfig) (*Result, *cfgSpy) {
+		p, _ := policy.New("least-work", 1)
+		spy := &cfgSpy{Policy: p}
+		cfg := smallConfig()
+		cfg.Truth = tr
+		res, err := Run(cfg, w, spy, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res, spy
+	}
+	a, _ := run(nil)
+	b, spy := run(&TruthConfig{MaxBatchedTokens: 512, MaxNumSeqs: 2})
+	if len(spy.seen) == 0 {
+		t.Fatal("router was never called")
+	}
+	for _, c := range spy.seen {
+		if c.MaxBatchedTokens != 8192 || c.MaxNumSeqs != 256 {
+			t.Fatalf("router saw the ground-truth config: %+v", c)
+		}
+	}
+	if a.Summary.TTFT.Mean == b.Summary.TTFT.Mean {
+		t.Fatalf("ground-truth overrides had no effect")
+	}
+}
+
 func TestTransferTime(t *testing.T) {
 	rep, err := perf.NewReplica(perf.Deployment{ModelKey: "llama-3.1-70b", HardwareKey: "h100", TP: 4})
 	if err != nil {

@@ -43,6 +43,27 @@ type Config struct {
 	Drain    float64       `json:"drain_s"`
 	Timeout  Timeout       `json:"client_timeout"`
 	Transfer *Transfer     `json:"kv_transfer,omitempty"`
+	Truth    *TruthConfig  `json:"truth,omitempty"`
+}
+
+type TruthConfig struct {
+	MaxBatchedTokens int    `json:"max_batched_tokens,omitempty"`
+	MaxNumSeqs       int    `json:"max_num_seqs,omitempty"`
+	Sched            string `json:"sched,omitempty"`
+	Kernel           string `json:"kernel,omitempty"`
+}
+
+func (t *TruthConfig) apply(ec engine.Config) engine.Config {
+	if t == nil {
+		return ec
+	}
+	if t.MaxBatchedTokens > 0 {
+		ec.MaxBatchedTokens = t.MaxBatchedTokens
+	}
+	if t.MaxNumSeqs > 0 {
+		ec.MaxNumSeqs = t.MaxNumSeqs
+	}
+	return ec
 }
 
 type Timeout struct {
@@ -183,7 +204,7 @@ func Run(cfg Config, w *workload.Workload, pol policy.Policy, opt Options) (*Res
 		if n := cfg.Noise; n.GEMM > 0 || n.Attention > 0 || n.Bandwidth > 0 {
 			truth = rp.Scaled(n.GEMM, n.Attention, n.Bandwidth)
 		}
-		e := engine.New(ecfgs[i], truth)
+		e := engine.New(cfg.Truth.apply(ecfgs[i]), truth)
 		bias := 1.0
 		if cfg.Noise.BiasMean > 0 {
 			bias = cfg.Noise.BiasMean
