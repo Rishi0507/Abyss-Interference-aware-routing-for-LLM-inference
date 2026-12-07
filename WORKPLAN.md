@@ -187,7 +187,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Ready | |
 | A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Blocked | |
 | B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Merged | #29 |
-| B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | Ready | |
+| B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | In review | |
 | B3 | Kernel-shape variants | Rishi | Vidhi | B1 | `truth-kernels` | Ready | |
 | B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | Blocked | |
 | I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Blocked | |
