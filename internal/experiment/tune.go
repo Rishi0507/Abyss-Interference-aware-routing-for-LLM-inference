@@ -12,7 +12,7 @@ type Family struct {
 	Grid    []string `json:"grid"`
 }
 
-func Families() []Family {
+func Families(replicas int) []Family {
 	var llmd, sgl []string
 	for _, a := range []float64{0, 1, 2, 3, 5, 8} {
 		for _, b := range []float64{0, 1, 2, 4} {
@@ -44,13 +44,21 @@ func Families() []Family {
 			si = append(si, fmt.Sprintf("sita:%d,%d", c*1024, n))
 		}
 	}
-	return []Family{
+	fams := []Family{
 		{Name: "llm-d", Default: "llm-d", Grid: llmd},
 		{Name: "dynamo", Default: "dynamo", Grid: dyn},
 		{Name: "sglang", Default: "sglang", Grid: sgl},
 		{Name: "chwbl", Default: "chwbl", Grid: ch},
 		{Name: "sita", Default: "sita", Grid: si},
 	}
+	if replicas >= 2 {
+		var dis []string
+		for k := 1; k < replicas; k++ {
+			dis = append(dis, fmt.Sprintf("disagg:%d", k))
+		}
+		fams = append(fams, Family{Name: "disagg", Default: "disagg", Grid: dis})
+	}
+	return fams
 }
 
 type TuneChoice struct {
@@ -70,7 +78,11 @@ type TuneResult struct {
 }
 
 func Tune(p Preset, scales []float64, tuneSeed int, evalSeeds []int, parallel int, extra []string, progress func(stage string, done, total int)) (*TuneResult, error) {
-	fams := Families()
+	n := 0
+	for _, r := range p.Cluster.Replicas {
+		n += max(r.Count, 1)
+	}
+	fams := Families(n)
 	var grid []string
 	for _, f := range fams {
 		grid = append(grid, f.Grid...)
