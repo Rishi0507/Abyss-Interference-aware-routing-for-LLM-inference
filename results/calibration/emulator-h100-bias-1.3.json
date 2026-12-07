@@ -7,95 +7,95 @@
     "tp": 1,
     "mem_util": 0,
     "efficiency": {
-      "gemm": 0.47889688496867533,
+      "gemm": 0.47492987529096325,
       "gemm_half_tokens": 96,
-      "attention": 0.2758360835503695,
-      "bandwidth": 0.5294468281287331,
-      "step_overhead_s": 0.0010306293136543739,
+      "attention": 0.31380753190302335,
+      "bandwidth": 0.5453193552813147,
+      "step_overhead_s": 0.001312456809655596,
       "seq_overhead_s": 0.000012,
       "reserve_bytes": 3000000000
     }
   },
   "efficiency": {
-    "gemm": 0.47889688496867533,
+    "gemm": 0.47492987529096325,
     "gemm_half_tokens": 96,
-    "attention": 0.2758360835503695,
-    "bandwidth": 0.5294468281287331,
-    "step_overhead_s": 0.0010306293136543739,
+    "attention": 0.31380753190302335,
+    "bandwidth": 0.5453193552813147,
+    "step_overhead_s": 0.001312456809655596,
     "seq_overhead_s": 0.000012,
     "reserve_bytes": 3000000000
   },
-  "network_overhead_s": 0.002379437047887604,
+  "network_overhead_s": 0.0031411133001985683,
   "samples": [
     {
       "kind": "prefill",
       "prompt_tokens": 258,
       "batch": 1,
       "context": 0,
-      "seconds": 0.0140915
+      "seconds": 0.0150615
     },
     {
       "kind": "prefill",
       "prompt_tokens": 1026,
       "batch": 1,
       "context": 0,
-      "seconds": 0.0364332
+      "seconds": 0.0391424
     },
     {
       "kind": "prefill",
       "prompt_tokens": 2050,
       "batch": 1,
       "context": 0,
-      "seconds": 0.0676921
+      "seconds": 0.069022
     },
     {
       "kind": "prefill",
       "prompt_tokens": 4098,
       "batch": 1,
       "context": 0,
-      "seconds": 0.1551782
+      "seconds": 0.1461045
     },
     {
       "kind": "prefill",
       "prompt_tokens": 8194,
       "batch": 1,
       "context": 0,
-      "seconds": 0.3204004
+      "seconds": 0.3248733
     },
     {
       "kind": "prefill",
       "prompt_tokens": 16386,
       "batch": 1,
       "context": 0,
-      "seconds": 0.7525905
+      "seconds": 0.7270222
     },
     {
       "kind": "decode",
       "prompt_tokens": 512,
       "batch": 1,
       "context": 608,
-      "seconds": 0.010164770157068063
+      "seconds": 0.01019888219895288
     },
     {
       "kind": "decode",
       "prompt_tokens": 512,
       "batch": 4,
       "context": 608,
-      "seconds": 0.010303588888888889
+      "seconds": 0.010313407936507936
     },
     {
       "kind": "decode",
       "prompt_tokens": 512,
       "batch": 16,
       "context": 608,
-      "seconds": 0.011001680952380952
+      "seconds": 0.010955394708994709
     },
     {
       "kind": "decode",
       "prompt_tokens": 512,
       "batch": 32,
       "context": 608,
-      "seconds": 0.011899411764705882
+      "seconds": 0.011895184574468086
     }
   ],
   "rows": [
@@ -105,9 +105,9 @@
         "prompt_tokens": 258,
         "batch": 1,
         "context": 0,
-        "seconds": 0.0140915
+        "seconds": 0.0150615
       },
-      "predicted_s": 0.013922296853428823,
+      "predicted_s": 0.015045201192769132,
       "default_predicted_s": 0.009915101705531133
     },
     {
@@ -116,9 +116,9 @@
         "prompt_tokens": 1026,
         "batch": 1,
         "context": 0,
-        "seconds": 0.0364332
+        "seconds": 0.0391424
       },
-      "predicted_s": 0.03750425489989303,
+      "predicted_s": 0.03870146471640534,
       "default_predicted_s": 0.02802045919000273
     },
     {
@@ -127,9 +127,9 @@
         "prompt_tokens": 2050,
         "batch": 1,
         "context": 0,
-        "seconds": 0.0676921
+        "seconds": 0.069022
       },
-      "predicted_s": 0.07071090325649705,
+      "predicted_s": 0.07179382750063937,
       "default_predicted_s": 0.05331955539193318
     },
     {
@@ -138,9 +138,9 @@
         "prompt_tokens": 4098,
         "batch": 1,
         "context": 0,
-        "seconds": 0.1551782
+        "seconds": 0.1461045
       },
-      "predicted_s": 0.14317001537037902,
+      "predicted_s": 0.1432928307151049,
       "default_predicted_s": 0.10788837063679113
     },
     {
@@ -149,9 +149,9 @@
         "prompt_tokens": 8194,
         "batch": 1,
         "context": 0,
-        "seconds": 0.3204004
+        "seconds": 0.3248733
       },
-      "predicted_s": 0.32288137176310305,
+      "predicted_s": 0.3181617552282568,
       "default_predicted_s": 0.24104550576123268
     },
     {
@@ -160,9 +160,9 @@
         "prompt_tokens": 16386,
         "batch": 1,
         "context": 0,
-        "seconds": 0.7525905
+        "seconds": 0.7270222
       },
-      "predicted_s": 0.7622596762244581,
+      "predicted_s": 0.7364343377700188,
       "default_predicted_s": 0.5589903414524002
     },
     {
@@ -171,9 +171,9 @@
         "prompt_tokens": 512,
         "batch": 1,
         "context": 608,
-        "seconds": 0.010164770157068063
+        "seconds": 0.01019888219895288
       },
-      "predicted_s": 0.010142492522330264,
+      "predicted_s": 0.010159451690322159,
       "default_predicted_s": 0.007834367140298507
     },
     {
@@ -182,9 +182,9 @@
         "prompt_tokens": 512,
         "batch": 4,
         "context": 608,
-        "seconds": 0.010303588888888889
+        "seconds": 0.010313407936507936
       },
-      "predicted_s": 0.010313729002311072,
+      "predicted_s": 0.010326751862743505,
       "default_predicted_s": 0.007959867797014925
     },
     {
@@ -193,9 +193,9 @@
         "prompt_tokens": 512,
         "batch": 16,
         "context": 608,
-        "seconds": 0.011001680952380952
+        "seconds": 0.010955394708994709
       },
-      "predicted_s": 0.01099867492223431,
+      "predicted_s": 0.010995952552428892,
       "default_predicted_s": 0.008461870423880597
     },
     {
@@ -204,13 +204,13 @@
         "prompt_tokens": 512,
         "batch": 32,
         "context": 608,
-        "seconds": 0.011899411764705882
+        "seconds": 0.011895184574468086
       },
-      "predicted_s": 0.011911936148798626,
+      "predicted_s": 0.011888220138676077,
       "default_predicted_s": 0.009131207259701494
     }
   ],
-  "median_abs_rel_error": 0.012007461701818599,
-  "max_abs_rel_error": 0.07738319319093127,
-  "default_median_abs_rel_error": 0.2326337267540393
+  "median_abs_rel_error": 0.011264901579735993,
+  "max_abs_rel_error": 0.04015860885861563,
+  "default_median_abs_rel_error": 0.2323610278985678
 }

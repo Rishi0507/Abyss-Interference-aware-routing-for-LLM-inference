@@ -1,0 +1,4413 @@
+{
+ "preset": {
+  "name": "agent-8b",
+  "title": "Coding agent sessions, Llama 3.1 8B",
+  "description": "Synthetic coding agent sessions with long shared tool prompts and growing context on eight H100 replicas.",
+  "workload": {
+   "kind": "agent",
+   "rate": 12,
+   "duration": 900,
+   "seed": 3
+  },
+  "cluster": {
+   "replicas": [
+    {
+     "model": "llama-3.1-8b",
+     "hardware": "h100",
+     "tp": 1,
+     "count": 8
+    }
+   ],
+   "engine": {
+    "max_num_seqs": 256,
+    "max_batched_tokens": 8192,
+    "page_tokens": 16,
+    "block_tokens": 512,
+    "prefix_caching": true,
+    "max_model_len": 131072,
+    "host_gb_per_gpu": 0
+   },
+   "slo": {
+    "ttft_base_s": 0.4,
+    "ttft_per_ktok_s": 0.03,
+    "tpot_s": 0.03
+   },
+   "noise": {
+    "bias_spread": 0.12,
+    "jitter": 0.06
+   },
+   "seed": 2,
+   "retry_interval_s": 0,
+   "precise_prefix_index": true,
+   "drain_s": 0,
+   "client_timeout": {
+    "ttft_slo_factor": 0,
+    "floor_s": 0
+   }
+  },
+  "scales": [
+   0.25,
+   0.5,
+   0.75,
+   1
+  ]
+ },
+ "workload": {
+  "requests": 9834,
+  "duration_s": 897.3359227493157,
+  "rate_rps": 10.959106562757407,
+  "mean_input": 35590.253203172666,
+  "p50_input": 31573,
+  "p99_input": 87751,
+  "mean_output": 228.46390075249136,
+  "reuse_ratio": 0.9359127220695294,
+  "sessions": 620,
+  "block_tokens": 64
+ },
+ "fleet": [
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1",
+  "H100 SXM x1"
+ ],
+ "policies": [
+  "abyss",
+  "abyss-pool:40960,1",
+  "sita:40960,1",
+  "disagg",
+  "disagg:5"
+ ],
+ "seeds": 2,
+ "points": [
+  {
+   "policy": "abyss",
+   "scale": 0.75,
+   "rate": 8.219329922068056,
+   "n": 2,
+   "attainment": 0.8267837141322065,
+   "attainment_sd": 0.0015230830955957747,
+   "token_weighted_attainment": 0.7282453555067065,
+   "goodput": 6.513618393252603,
+   "ttft_p50": 0.15252184928978352,
+   "ttft_p99": 20.468065816000944,
+   "tpot_p50": 0.020211862722474584,
+   "tpot_p99": 0.16414344441295428,
+   "hit_rate": 0.877643223592911,
+   "timed_out": 0.10102591914672451,
+   "usd_per_m_good_tokens": 3.6830261228398538,
+   "decision_us": 1871.0636358796503,
+   "pred_error_p50": 0.10428816895413216,
+   "tpot_pred_error_p50": 0.17182163788610083
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 0.75,
+   "rate": 8.219329922068056,
+   "n": 2,
+   "attainment": 0.6673268630746343,
+   "attainment_sd": 0.015170707999612953,
+   "token_weighted_attainment": 0.4525683018056789,
+   "goodput": 5.2540177146203195,
+   "ttft_p50": 0.09362348306886759,
+   "ttft_p99": 1.2604134680491152,
+   "tpot_p50": 0.01331019165011554,
+   "tpot_p99": 0.03077489020753122,
+   "hit_rate": 0.8813066648974888,
+   "timed_out": 0.3247316397471661,
+   "usd_per_m_good_tokens": 4.603507081968598,
+   "decision_us": 745.8030538363018,
+   "pred_error_p50": 0.10374804992619657,
+   "tpot_pred_error_p50": 0.11686818754831531
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 0.75,
+   "rate": 8.219329922068056,
+   "n": 2,
+   "attainment": 0.666444774298125,
+   "attainment_sd": 0.01579275761101261,
+   "token_weighted_attainment": 0.45145481753097016,
+   "goodput": 5.246918171483774,
+   "ttft_p50": 0.0857333052253324,
+   "ttft_p99": 1.5609618460790928,
+   "tpot_p50": 0.012473305232588333,
+   "tpot_p99": 0.03082114729973922,
+   "hit_rate": 0.8695039706644798,
+   "timed_out": 0.3247316397471661,
+   "usd_per_m_good_tokens": 4.6082789840883,
+   "decision_us": 52.58563562264605,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  },
+  {
+   "policy": "disagg",
+   "scale": 0.75,
+   "rate": 8.219329922068056,
+   "n": 2,
+   "attainment": 0.08052832913596211,
+   "attainment_sd": 0.013074441590733543,
+   "token_weighted_attainment": 0.05126948456806088,
+   "goodput": 0.6313098909995103,
+   "ttft_p50": 28.738378048885096,
+   "ttft_p99": 29.989865959677036,
+   "tpot_p50": 0.010028961979474525,
+   "tpot_p99": 0.018832116989623116,
+   "hit_rate": 0.6602828934397833,
+   "timed_out": 0.7025334145488408,
+   "usd_per_m_good_tokens": 38.1723032786944,
+   "decision_us": 41.092417964074286,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 0.75,
+   "rate": 8.219329922068056,
+   "n": 2,
+   "attainment": 0.09307953149984605,
+   "attainment_sd": 0.012992258446122769,
+   "token_weighted_attainment": 0.059653758973081394,
+   "goodput": 0.7302169101945373,
+   "ttft_p50": 28.73186497324292,
+   "ttft_p99": 29.98505058612,
+   "tpot_p50": 0.011788826663367516,
+   "tpot_p99": 0.051428477424885474,
+   "hit_rate": 0.6537819766021058,
+   "timed_out": 0.6058794394915801,
+   "usd_per_m_good_tokens": 33.201612655901464,
+   "decision_us": 54.44773031324969,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  },
+  {
+   "policy": "abyss",
+   "scale": 1,
+   "rate": 10.959106562757407,
+   "n": 2,
+   "attainment": 0.7194097474123519,
+   "attainment_sd": 0.026414106266556003,
+   "token_weighted_attainment": 0.5925594347920708,
+   "goodput": 7.548873799977079,
+   "ttft_p50": 0.14824223061091857,
+   "ttft_p99": 28.175119286683405,
+   "tpot_p50": 0.02460190977953636,
+   "tpot_p99": 0.24467999915468075,
+   "hit_rate": 0.8843830505182197,
+   "timed_out": 0.17247259735489728,
+   "usd_per_m_good_tokens": 3.1316142693710294,
+   "decision_us": 1805.8841125721804,
+   "pred_error_p50": 0.11177937424564555,
+   "tpot_pred_error_p50": 0.15183767549342522
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 1,
+   "rate": 10.959106562757407,
+   "n": 2,
+   "attainment": 0.6646693486671449,
+   "attainment_sd": 0.014863820969766347,
+   "token_weighted_attainment": 0.44959070651929783,
+   "goodput": 6.977538477240543,
+   "ttft_p50": 0.09918479602154662,
+   "ttft_p99": 1.2066017588887414,
+   "tpot_p50": 0.01519185433347444,
+   "tpot_p99": 0.035488507387195146,
+   "hit_rate": 0.8806424543681477,
+   "timed_out": 0.32588125402409684,
+   "usd_per_m_good_tokens": 3.4628352222560657,
+   "decision_us": 753.356756335939,
+   "pred_error_p50": 0.1053487743698861,
+   "tpot_pred_error_p50": 0.13016353229876004
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 1,
+   "rate": 10.959106562757407,
+   "n": 2,
+   "attainment": 0.6594143545711211,
+   "attainment_sd": 0.01807397186854464,
+   "token_weighted_attainment": 0.44527440929559386,
+   "goodput": 6.921304156798791,
+   "ttft_p50": 0.09291149739530624,
+   "ttft_p99": 1.5509518627470704,
+   "tpot_p50": 0.014876423952070438,
+   "tpot_p99": 0.04227216363401749,
+   "hit_rate": 0.8566018325494676,
+   "timed_out": 0.32588125402409684,
+   "usd_per_m_good_tokens": 3.4810051584640593,
+   "decision_us": 57.92914584085875,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  },
+  {
+   "policy": "disagg",
+   "scale": 1,
+   "rate": 10.959106562757407,
+   "n": 2,
+   "attainment": 0.06488766593444546,
+   "attainment_sd": 0.003610358487203514,
+   "token_weighted_attainment": 0.03935720942741913,
+   "goodput": 0.6804816194962979,
+   "ttft_p50": 18.532968450256043,
+   "ttft_p99": 29.98774648628043,
+   "tpot_p50": 0.010389087427022239,
+   "tpot_p99": 0.02169000720847147,
+   "hit_rate": 0.6836810574247132,
+   "timed_out": 0.7853582740490483,
+   "usd_per_m_good_tokens": 34.56032270565453,
+   "decision_us": 28.83325810106136,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 1,
+   "rate": 10.959106562757407,
+   "n": 2,
+   "attainment": 0.06706604932088253,
+   "attainment_sd": 0.011005315175634448,
+   "token_weighted_attainment": 0.03954279774259431,
+   "goodput": 0.7009905614777384,
+   "ttft_p50": 29.002243159934167,
+   "ttft_p99": 29.98804904689549,
+   "tpot_p50": 0.01120158024007228,
+   "tpot_p99": 0.129379210361096,
+   "hit_rate": 0.702142322203982,
+   "timed_out": 0.732225406085969,
+   "usd_per_m_good_tokens": 34.92333669585942,
+   "decision_us": 44.57484708010352,
+   "pred_error_p50": 0,
+   "tpot_pred_error_p50": 0
+  }
+ ],
+ "runs": [
+  {
+   "policy": "abyss",
+   "scale": 0.75,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "abyss",
+     "requests": 9834,
+     "completed": 8794,
+     "rejected": 0,
+     "timed_out": 1040,
+     "good": 8120,
+     "duration_s": 1196.4478969990876,
+     "slo_attainment": 0.8257067317470002,
+     "ttft_attainment": 0.8684157006304657,
+     "tpot_attainment": 0.8361805979255643,
+     "token_weighted_attainment": 0.7356030915338538,
+     "goodput_rps": 6.78675604710114,
+     "output_tok_s": 1674.5317577348108,
+     "ttft": {
+      "mean": 0.5939513529859947,
+      "p50": 0.155994157231504,
+      "p90": 0.7889978264173237,
+      "p99": 11.838452430735261,
+      "max": 29.99894349825695
+     },
+     "tpot": {
+      "mean": 0.02456119743316363,
+      "p50": 0.02071130411079796,
+      "p90": 0.027980924600713518,
+      "p99": 0.10941009011750037,
+      "max": 0.5485758491729525
+     },
+     "e2e": {
+      "mean": 6.16562791824279,
+      "p50": 3.9955591853084798,
+      "p90": 10.1643045114909,
+      "p99": 40.31844781212838,
+      "max": 522.0816486627349
+     },
+     "hit_rate": 0.8863859437724306,
+     "preemptions": 32,
+     "prefill_tokens": 40291852,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.5314515003147835,
+     "decision_us": {
+      "mean": 1850.1556741915838,
+      "p50": 2007.4,
+      "p90": 4113.57,
+      "p99": 10253.141,
+      "max": 39293.2
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.16999383245055433,
+      "p50": 0.10457331733021996,
+      "p90": 0.39860228546396137,
+      "p99": 0.9092334036343998,
+      "max": 15.41627212155635
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.20690808963490637,
+      "p50": 0.17366567883192519,
+      "p90": 0.42171347777585055,
+      "p99": 0.7310495648354968,
+      "max": 3.8920214180649957
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1485,
+       "busy": 0.9900168433819077,
+       "hit_rate": 0.8847254287437458,
+       "preemptions": 0,
+       "evictions": 80569,
+       "mean_batch_tokens": 85.60365518504946,
+       "prefill_tokens": 5267829,
+       "decode_tokens": 338868
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1113,
+       "busy": 0.9483470538163767,
+       "hit_rate": 0.8888242406492931,
+       "preemptions": 0,
+       "evictions": 61089,
+       "mean_batch_tokens": 73.47860980637313,
+       "prefill_tokens": 4105886,
+       "decode_tokens": 243019
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1189,
+       "busy": 0.9487300505027274,
+       "hit_rate": 0.8987153562463572,
+       "preemptions": 0,
+       "evictions": 61596,
+       "mean_batch_tokens": 76.43538909522066,
+       "prefill_tokens": 4120101,
+       "decode_tokens": 263545
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1342,
+       "busy": 0.9344576821109518,
+       "hit_rate": 0.8852689566015611,
+       "preemptions": 1,
+       "evictions": 74315,
+       "mean_batch_tokens": 87.74236316100193,
+       "prefill_tokens": 4904979,
+       "decode_tokens": 296827
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1156,
+       "busy": 0.8991232160196047,
+       "hit_rate": 0.8893574776425112,
+       "preemptions": 0,
+       "evictions": 59378,
+       "mean_batch_tokens": 80.5825495449277,
+       "prefill_tokens": 3962385,
+       "decode_tokens": 278594
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1038,
+       "busy": 0.8906376559926704,
+       "hit_rate": 0.8942749069705785,
+       "preemptions": 0,
+       "evictions": 54410,
+       "mean_batch_tokens": 76.38186497182852,
+       "prefill_tokens": 3675541,
+       "decode_tokens": 242314
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1140,
+       "busy": 0.8964717093467341,
+       "hit_rate": 0.8946007572117931,
+       "preemptions": 0,
+       "evictions": 55340,
+       "mean_batch_tokens": 74.66474129362564,
+       "prefill_tokens": 3725357,
+       "decode_tokens": 255991
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1371,
+       "busy": 0.8912047973992997,
+       "hit_rate": 0.3753399687358263,
+       "preemptions": 31,
+       "evictions": 158853,
+       "mean_batch_tokens": 1360.3419600843745,
+       "prefill_tokens": 10529774,
+       "decode_tokens": 75538
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.8257067317470002,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9492537313432836
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.8469149374742339
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0.41609977324263037
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 22.0354013
+   }
+  },
+  {
+   "policy": "abyss",
+   "scale": 0.75,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "abyss",
+     "requests": 9045,
+     "completed": 8174,
+     "rejected": 0,
+     "timed_out": 871,
+     "good": 7488,
+     "duration_s": 1199.9075572365387,
+     "slo_attainment": 0.8278606965174129,
+     "ttft_attainment": 0.8539524599226092,
+     "tpot_attainment": 0.8340519624101713,
+     "token_weighted_attainment": 0.7208876194795593,
+     "goodput_rps": 6.240480739404065,
+     "output_tok_s": 1552.1504042272286,
+     "ttft": {
+      "mean": 1.4018347365052621,
+      "p50": 0.14904954134806303,
+      "p90": 0.8303258508196449,
+      "p99": 29.09767920126663,
+      "max": 29.98182871841152
+     },
+     "tpot": {
+      "mean": 0.026676963532514687,
+      "p50": 0.019712421334151208,
+      "p90": 0.027742792441292765,
+      "p99": 0.21887679870840818,
+      "max": 0.5258946173197665
+     },
+     "e2e": {
+      "mean": 7.40018764250188,
+      "p50": 3.842333991845635,
+      "p90": 11.58364490184841,
+      "p99": 79.17279406293274,
+      "max": 283.69029216372167
+     },
+     "hit_rate": 0.8689005034133915,
+     "preemptions": 171,
+     "prefill_tokens": 42834256,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.834600745364924,
+     "decision_us": {
+      "mean": 1891.9715975677168,
+      "p50": 2007.8,
+      "p90": 4109.780000000001,
+      "p99": 10230.616,
+      "max": 22233.8
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.17842693731677844,
+      "p50": 0.10400302057804436,
+      "p90": 0.4696323505811124,
+      "p99": 0.8739337507019707,
+      "max": 6.387618074274625
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.2098694766098356,
+      "p50": 0.1699775969402765,
+      "p90": 0.44117692042498335,
+      "p99": 0.7551243916920038,
+      "max": 1.2509420035691357
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1029,
+       "busy": 0.9784185745478232,
+       "hit_rate": 0.49485389812116587,
+       "preemptions": 80,
+       "evictions": 149004,
+       "mean_batch_tokens": 429.42655177056685,
+       "prefill_tokens": 9867743,
+       "decode_tokens": 114888
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1223,
+       "busy": 0.918541473021039,
+       "hit_rate": 0.8909896473814313,
+       "preemptions": 0,
+       "evictions": 59267,
+       "mean_batch_tokens": 66.80414175985364,
+       "prefill_tokens": 3959118,
+       "decode_tokens": 276465
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1280,
+       "busy": 0.9499597918590466,
+       "hit_rate": 0.8828230147643286,
+       "preemptions": 0,
+       "evictions": 69730,
+       "mean_batch_tokens": 75.46655492680526,
+       "prefill_tokens": 4622253,
+       "decode_tokens": 285488
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 792,
+       "busy": 0.9246643333746221,
+       "hit_rate": 0.48605432993713266,
+       "preemptions": 91,
+       "evictions": 134247,
+       "mean_batch_tokens": 517.3004457238369,
+       "prefill_tokens": 8936480,
+       "decode_tokens": 92404
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1235,
+       "busy": 0.9011979250680551,
+       "hit_rate": 0.8874314240950142,
+       "preemptions": 0,
+       "evictions": 63624,
+       "mean_batch_tokens": 78.46103568759017,
+       "prefill_tokens": 4224631,
+       "decode_tokens": 288997
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1163,
+       "busy": 0.8801404805356934,
+       "hit_rate": 0.8954763456892003,
+       "preemptions": 0,
+       "evictions": 55059,
+       "mean_batch_tokens": 68.47809714641056,
+       "prefill_tokens": 3686337,
+       "decode_tokens": 277997
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1043,
+       "busy": 0.8514020932339361,
+       "hit_rate": 0.8966689362700712,
+       "preemptions": 0,
+       "evictions": 48094,
+       "mean_batch_tokens": 67.8167402920581,
+       "prefill_tokens": 3284863,
+       "decode_tokens": 230689
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1280,
+       "busy": 0.8534930995303153,
+       "hit_rate": 0.8878356384205818,
+       "preemptions": 0,
+       "evictions": 64013,
+       "mean_batch_tokens": 82.04870335230866,
+       "prefill_tokens": 4252831,
+       "decode_tokens": 287334
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.8278606965174129,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.9760956175298805
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.8410162787159592
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0.34265734265734266
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 20.7661187
+   }
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 0.75,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "abyss-pool:40960,1",
+     "requests": 9834,
+     "completed": 6536,
+     "rejected": 0,
+     "timed_out": 3298,
+     "good": 6457,
+     "duration_s": 1196.4478969990876,
+     "slo_attainment": 0.656599552572707,
+     "ttft_attainment": 0.6587350010168802,
+     "tpot_attainment": 0.6575147447630669,
+     "token_weighted_attainment": 0.441211293147279,
+     "goodput_rps": 5.3968083492773475,
+     "output_tok_s": 1252.2659814589006,
+     "ttft": {
+      "mean": 0.28836096557104,
+      "p50": 0.09240781953261035,
+      "p90": 0.3843376917036778,
+      "p99": 1.3041151337549297,
+      "max": 29.974466637261486
+     },
+     "tpot": {
+      "mean": 0.015353497699010133,
+      "p50": 0.013218435650771262,
+      "p90": 0.01844391912185603,
+      "p99": 0.0315367759902905,
+      "max": 0.45326809514024374
+     },
+     "e2e": {
+      "mean": 3.7359433837709135,
+      "p50": 2.552067990980987,
+      "p90": 6.51451752074712,
+      "p99": 17.007182593711114,
+      "max": 194.53313362688922
+     },
+     "hit_rate": 0.8843939081699298,
+     "preemptions": 8,
+     "prefill_tokens": 24104605,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 4.463919339469859,
+     "decision_us": {
+      "mean": 726.7754830180991,
+      "p50": 0,
+      "p90": 2013.6,
+      "p99": 7557.700000000005,
+      "max": 11178.5
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.1543720528160553,
+      "p50": 0.10623428404538063,
+      "p90": 0.33380527837254526,
+      "p99": 0.8951224555981621,
+      "max": 3.3461361522036004
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.15217523072272673,
+      "p50": 0.11893042140205676,
+      "p90": 0.3243553045054157,
+      "p99": 0.6167584316672877,
+      "max": 0.9336553662802677
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1157,
+       "busy": 0.9010719429981686,
+       "hit_rate": 0.8926214460659523,
+       "preemptions": 0,
+       "evictions": 42463,
+       "mean_batch_tokens": 33.042767874899255,
+       "prefill_tokens": 2886143,
+       "decode_tokens": 270730
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 793,
+       "busy": 0.8010514089742279,
+       "hit_rate": 0.8870177254656285,
+       "preemptions": 0,
+       "evictions": 29217,
+       "mean_batch_tokens": 28.99979816073974,
+       "prefill_tokens": 2116547,
+       "decode_tokens": 182296
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 901,
+       "busy": 0.8316260156076837,
+       "hit_rate": 0.8933867192985689,
+       "preemptions": 0,
+       "evictions": 33011,
+       "mean_batch_tokens": 31.13946402349486,
+       "prefill_tokens": 2348878,
+       "decode_tokens": 195839
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1132,
+       "busy": 0.8849028399494695,
+       "hit_rate": 0.8912976003414227,
+       "preemptions": 0,
+       "evictions": 42051,
+       "mean_batch_tokens": 34.860246303224656,
+       "prefill_tokens": 2868992,
+       "decode_tokens": 261737
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 797,
+       "busy": 0.7440292359358863,
+       "hit_rate": 0.8809653431727057,
+       "preemptions": 0,
+       "evictions": 32601,
+       "mean_batch_tokens": 36.586405027201586,
+       "prefill_tokens": 2332970,
+       "decode_tokens": 182199
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 857,
+       "busy": 0.8161734640626515,
+       "hit_rate": 0.8863410951701167,
+       "preemptions": 0,
+       "evictions": 34026,
+       "mean_batch_tokens": 36.25285966448457,
+       "prefill_tokens": 2411239,
+       "decode_tokens": 197118
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 824,
+       "busy": 0.7790496267388266,
+       "hit_rate": 0.8909547102994521,
+       "preemptions": 0,
+       "evictions": 29292,
+       "mean_batch_tokens": 31.876785318866254,
+       "prefill_tokens": 2117048,
+       "decode_tokens": 186241
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 3373,
+       "busy": 0.9250632331334457,
+       "hit_rate": 0.3052065810234013,
+       "preemptions": 8,
+       "evictions": 103567,
+       "mean_batch_tokens": 4431.4701384583595,
+       "prefill_tokens": 7022788,
+       "decode_tokens": 15575
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.656599552572707,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9982089552238806
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.6575511886766525
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 10.1552636
+   }
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 0.75,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "abyss-pool:40960,1",
+     "requests": 9045,
+     "completed": 6204,
+     "rejected": 0,
+     "timed_out": 2841,
+     "good": 6133,
+     "duration_s": 1199.9075572365387,
+     "slo_attainment": 0.6780541735765616,
+     "ttft_attainment": 0.6805970149253732,
+     "tpot_attainment": 0.67893864013267,
+     "token_weighted_attainment": 0.4639253104640788,
+     "goodput_rps": 5.1112270799632915,
+     "output_tok_s": 1176.4189595163384,
+     "ttft": {
+      "mean": 0.26620857092907163,
+      "p50": 0.09483914660512482,
+      "p90": 0.40244637841105935,
+      "p99": 1.2167118023433006,
+      "max": 29.969582329099012
+     },
+     "tpot": {
+      "mean": 0.015178920171549018,
+      "p50": 0.013401947649459817,
+      "p90": 0.01882510546256595,
+      "p99": 0.03001300442477194,
+      "max": 0.4395228593136598
+     },
+     "e2e": {
+      "mean": 3.6578820870664885,
+      "p50": 2.574116156554922,
+      "p90": 6.552994347594082,
+      "p99": 17.656592726923982,
+      "max": 184.9959548394167
+     },
+     "hit_rate": 0.8782194216250477,
+     "preemptions": 12,
+     "prefill_tokens": 23770142,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 4.743094824467335,
+     "decision_us": {
+      "mean": 764.8306246545045,
+      "p50": 0,
+      "p90": 2014.8600000000001,
+      "p99": 7173.183999999999,
+      "max": 27659.2
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.1509556986908616,
+      "p50": 0.10126181580701252,
+      "p90": 0.3185271769662158,
+      "p99": 0.9000537293392484,
+      "max": 3.527330229764519
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.15006330355360994,
+      "p50": 0.11480595369457386,
+      "p90": 0.323116338381973,
+      "p99": 0.6017779071560639,
+      "max": 1.314765981889203
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 927,
+       "busy": 0.8104490028744815,
+       "hit_rate": 0.8876892829808625,
+       "preemptions": 0,
+       "evictions": 33507,
+       "mean_batch_tokens": 32.69852624102681,
+       "prefill_tokens": 2363877,
+       "decode_tokens": 214271
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 978,
+       "busy": 0.8570313313492915,
+       "hit_rate": 0.8890292297412977,
+       "preemptions": 0,
+       "evictions": 36413,
+       "mean_batch_tokens": 33.15086558288975,
+       "prefill_tokens": 2542263,
+       "decode_tokens": 222917
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1084,
+       "busy": 0.8710098110999813,
+       "hit_rate": 0.8932552135609515,
+       "preemptions": 0,
+       "evictions": 40448,
+       "mean_batch_tokens": 34.393635278740696,
+       "prefill_tokens": 2789055,
+       "decode_tokens": 237069
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 714,
+       "busy": 0.7222598605169444,
+       "hit_rate": 0.8822534819829386,
+       "preemptions": 0,
+       "evictions": 26789,
+       "mean_batch_tokens": 32.38476784120308,
+       "prefill_tokens": 1972602,
+       "decode_tokens": 167934
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 851,
+       "busy": 0.7871168268137758,
+       "hit_rate": 0.8818358670218481,
+       "preemptions": 0,
+       "evictions": 33297,
+       "mean_batch_tokens": 32.75609101024441,
+       "prefill_tokens": 2357728,
+       "decode_tokens": 203438
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 787,
+       "busy": 0.7263599289586259,
+       "hit_rate": 0.8764991030146313,
+       "preemptions": 0,
+       "evictions": 31473,
+       "mean_batch_tokens": 33.25662945820855,
+       "prefill_tokens": 2270347,
+       "decode_tokens": 172685
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 777,
+       "busy": 0.7687840866625176,
+       "hit_rate": 0.8756258897011864,
+       "preemptions": 0,
+       "evictions": 31449,
+       "mean_batch_tokens": 35.31224226990581,
+       "prefill_tokens": 2270153,
+       "decode_tokens": 170382
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 2927,
+       "busy": 0.900130748300275,
+       "hit_rate": 0.3097707318689668,
+       "preemptions": 12,
+       "evictions": 106436,
+       "mean_batch_tokens": 2866.1267545725223,
+       "prefill_tokens": 7204117,
+       "decode_tokens": 16694
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6780541735765616,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.9982925441092771
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.666210254069679
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 9.8844485
+   }
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 0.75,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "sita:40960,1",
+     "requests": 9834,
+     "completed": 6536,
+     "rejected": 0,
+     "timed_out": 3298,
+     "good": 6444,
+     "duration_s": 1196.4478969990876,
+     "slo_attainment": 0.6552776082977425,
+     "ttft_attainment": 0.6580231848688225,
+     "tpot_attainment": 0.6569046166361603,
+     "token_weighted_attainment": 0.4399437619814366,
+     "goodput_rps": 5.385942853142827,
+     "output_tok_s": 1252.2659814589006,
+     "ttft": {
+      "mean": 0.2949183548286475,
+      "p50": 0.08664036454820234,
+      "p90": 0.4298349677195663,
+      "p99": 1.5876622600486714,
+      "max": 29.974466637261486
+     },
+     "tpot": {
+      "mean": 0.01470322146565371,
+      "p50": 0.012521248150931703,
+      "p90": 0.017226891188328756,
+      "p99": 0.03331853407740872,
+      "max": 0.45326809514024374
+     },
+     "e2e": {
+      "mean": 3.617036875644361,
+      "p50": 2.4598017175529208,
+      "p90": 6.269878048820985,
+      "p99": 16.81325026483145,
+      "max": 194.53313362688922
+     },
+     "hit_rate": 0.8693265299473736,
+     "preemptions": 8,
+     "prefill_tokens": 26484125,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 4.468809758819444,
+     "decision_us": {
+      "mean": 50.58929225137281,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2011.1,
+      "max": 10592.6
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1203,
+       "busy": 0.932206126907481,
+       "hit_rate": 0.8811059041142278,
+       "preemptions": 0,
+       "evictions": 49329,
+       "mean_batch_tokens": 36.72034166403037,
+       "prefill_tokens": 3327758,
+       "decode_tokens": 270505
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 978,
+       "busy": 0.9438998062684959,
+       "hit_rate": 0.8742006215902851,
+       "preemptions": 0,
+       "evictions": 44323,
+       "mean_batch_tokens": 37.93956407252311,
+       "prefill_tokens": 3043073,
+       "decode_tokens": 227583
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 988,
+       "busy": 0.9032733609769824,
+       "hit_rate": 0.8676136372479002,
+       "preemptions": 0,
+       "evictions": 45788,
+       "mean_batch_tokens": 39.88488339021615,
+       "prefill_tokens": 3147389,
+       "decode_tokens": 218257
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 918,
+       "busy": 0.8712642974914562,
+       "hit_rate": 0.8621796747088439,
+       "preemptions": 0,
+       "evictions": 42335,
+       "mean_batch_tokens": 33.589733994782534,
+       "prefill_tokens": 2927929,
+       "decode_tokens": 213786
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 874,
+       "busy": 0.8772058212814359,
+       "hit_rate": 0.8856519003710444,
+       "preemptions": 0,
+       "evictions": 35009,
+       "mean_batch_tokens": 31.77201493424651,
+       "prefill_tokens": 2471997,
+       "decode_tokens": 200093
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 751,
+       "busy": 0.8241022425781701,
+       "hit_rate": 0.8721829639548522,
+       "preemptions": 0,
+       "evictions": 30204,
+       "mean_batch_tokens": 29.40163403576944,
+       "prefill_tokens": 2181494,
+       "decode_tokens": 179222
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 749,
+       "busy": 0.8010982779721274,
+       "hit_rate": 0.8715157434896721,
+       "preemptions": 0,
+       "evictions": 32831,
+       "mean_batch_tokens": 33.55822626884689,
+       "prefill_tokens": 2361697,
+       "decode_tokens": 166714
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 3373,
+       "busy": 0.9250632331334457,
+       "hit_rate": 0.3052065810234013,
+       "preemptions": 8,
+       "evictions": 103567,
+       "mean_batch_tokens": 4431.4701384583595,
+       "prefill_tokens": 7022788,
+       "decode_tokens": 15575
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6552776082977425,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9970149253731343
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.6560395767486602
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.5103148
+   }
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 0.75,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "sita:40960,1",
+     "requests": 9045,
+     "completed": 6204,
+     "rejected": 0,
+     "timed_out": 2841,
+     "good": 6129,
+     "duration_s": 1199.9075572365387,
+     "slo_attainment": 0.6776119402985075,
+     "ttft_attainment": 0.6796019900497512,
+     "tpot_attainment": 0.6794914317302377,
+     "token_weighted_attainment": 0.4629658730805038,
+     "goodput_rps": 5.107893489824721,
+     "output_tok_s": 1176.4189595163384,
+     "ttft": {
+      "mean": 0.265593992125004,
+      "p50": 0.08482624590246246,
+      "p90": 0.39891978563707087,
+      "p99": 1.5342614321095143,
+      "max": 29.969582329099012
+     },
+     "tpot": {
+      "mean": 0.014268766712143818,
+      "p50": 0.012425362314244962,
+      "p90": 0.01685668358773953,
+      "p99": 0.028323760522069714,
+      "max": 0.4395228593136598
+     },
+     "e2e": {
+      "mean": 3.4668784648666335,
+      "p50": 2.448750965818647,
+      "p90": 6.187879874139531,
+      "p99": 16.154178984565924,
+      "max": 184.9959548394167
+     },
+     "hit_rate": 0.869681411381586,
+     "preemptions": 12,
+     "prefill_tokens": 25031070,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 4.747748209357156,
+     "decision_us": {
+      "mean": 54.58197899391929,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2011.3000000000002,
+      "max": 10562.1
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1149,
+       "busy": 0.9666905028287104,
+       "hit_rate": 0.8720345821900669,
+       "preemptions": 0,
+       "evictions": 48918,
+       "mean_batch_tokens": 39.74302254383524,
+       "prefill_tokens": 3309247,
+       "decode_tokens": 260670
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1068,
+       "busy": 0.9239906411913775,
+       "hit_rate": 0.8861375466374898,
+       "preemptions": 0,
+       "evictions": 41101,
+       "mean_batch_tokens": 34.31083076097168,
+       "prefill_tokens": 2826237,
+       "decode_tokens": 241563
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 981,
+       "busy": 0.8598324850327177,
+       "hit_rate": 0.8770990863759299,
+       "preemptions": 0,
+       "evictions": 39588,
+       "mean_batch_tokens": 32.54337344116422,
+       "prefill_tokens": 2755862,
+       "decode_tokens": 213851
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 670,
+       "busy": 0.7955879054034071,
+       "hit_rate": 0.8902875992400988,
+       "preemptions": 0,
+       "evictions": 24268,
+       "mean_batch_tokens": 25.472950692977484,
+       "prefill_tokens": 1826949,
+       "decode_tokens": 150669
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 811,
+       "busy": 0.8161162120888941,
+       "hit_rate": 0.8571127761884441,
+       "preemptions": 0,
+       "evictions": 38734,
+       "mean_batch_tokens": 34.679429545806855,
+       "prefill_tokens": 2723837,
+       "decode_tokens": 184484
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 796,
+       "busy": 0.8065423188607874,
+       "hit_rate": 0.8790926419482162,
+       "preemptions": 0,
+       "evictions": 32066,
+       "mean_batch_tokens": 30.138573320535095,
+       "prefill_tokens": 2292437,
+       "decode_tokens": 188058
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 643,
+       "busy": 0.7500851250441286,
+       "hit_rate": 0.8662697592990651,
+       "preemptions": 0,
+       "evictions": 28402,
+       "mean_batch_tokens": 32.22437040018399,
+       "prefill_tokens": 2092384,
+       "decode_tokens": 149401
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 2927,
+       "busy": 0.900130748300275,
+       "hit_rate": 0.3097707318689668,
+       "preemptions": 12,
+       "evictions": 106436,
+       "mean_batch_tokens": 2866.1267545725223,
+       "prefill_tokens": 7204117,
+       "decode_tokens": 16694
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6776119402985075,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 1
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.6651452913433744
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.3394559
+   }
+  },
+  {
+   "policy": "disagg",
+   "scale": 0.75,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "disagg",
+     "requests": 9834,
+     "completed": 2715,
+     "rejected": 0,
+     "timed_out": 7119,
+     "good": 701,
+     "duration_s": 1196.4478969990876,
+     "slo_attainment": 0.07128330282692699,
+     "ttft_attainment": 0.07128330282692699,
+     "tpot_attainment": 0.2760829774252593,
+     "token_weighted_attainment": 0.044874404472869646,
+     "goodput_rps": 0.5859009838691994,
+     "output_tok_s": 524.5978546782289,
+     "ttft": {
+      "mean": 18.939374995758754,
+      "p50": 29.010609125904807,
+      "p90": 29.88611884490498,
+      "p99": 29.989438800807786,
+      "max": 29.999741664071223
+     },
+     "tpot": {
+      "mean": 0.011145729271005291,
+      "p50": 0.010033775393623814,
+      "p90": 0.015144027482148922,
+      "p99": 0.018766135979198153,
+      "max": 0.02200005034309662
+     },
+     "e2e": {
+      "mean": 21.49768276196062,
+      "p50": 30.2984159252087,
+      "p90": 32.86842086189431,
+      "p99": 37.370059650804315,
+      "max": 44.12632278788851
+     },
+     "hit_rate": 0.6651404505440548,
+     "preemptions": 0,
+     "prefill_tokens": 52185089,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 40.69500639321879,
+     "decision_us": {
+      "mean": 41.889048200122026,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2010.534,
+      "max": 10151.6
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1697,
+       "busy": 0.9156667430168456,
+       "hit_rate": 0.4124642031828873,
+       "preemptions": 0,
+       "evictions": 225849,
+       "mean_batch_tokens": 7587.496458467483,
+       "prefill_tokens": 14890866,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1826,
+       "busy": 0.9139430860883745,
+       "hit_rate": 0.4062728543927044,
+       "preemptions": 0,
+       "evictions": 179905,
+       "mean_batch_tokens": 7851.166101694916,
+       "prefill_tokens": 11946243,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1813,
+       "busy": 0.9047200901946536,
+       "hit_rate": 0.4024322257984287,
+       "preemptions": 0,
+       "evictions": 183866,
+       "mean_batch_tokens": 7933.884226301986,
+       "prefill_tokens": 12197080,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1783,
+       "busy": 0.8938458325626973,
+       "hit_rate": 0.38908189192417125,
+       "preemptions": 0,
+       "evictions": 198799,
+       "mean_batch_tokens": 8010.850160542276,
+       "prefill_tokens": 13150900,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 756,
+       "busy": 0.8442012451874568,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.6443248058562658,
+       "prefill_tokens": 0,
+       "decode_tokens": 169816
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 641,
+       "busy": 0.8207695400145003,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.6361315497255056,
+       "prefill_tokens": 0,
+       "decode_tokens": 157656
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 656,
+       "busy": 0.7340250882223956,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.7424454508027996,
+       "prefill_tokens": 0,
+       "decode_tokens": 148134
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 662,
+       "busy": 0.6380503119883782,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.8217117622660843,
+       "prefill_tokens": 0,
+       "decode_tokens": 149333
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.07128330282692699,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.14507462686567163
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.06280060464477119
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0.0011337868480725624
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 18.87924333202727,
+       "p50": 28.95591195633108,
+       "p90": 29.831566971634764,
+       "p99": 29.942681618460988,
+       "max": 29.971984625991183
+      },
+      "kv_transfer": {
+       "mean": 0.060131663731505657,
+       "p50": 0.052516538880013286,
+       "p90": 0.09842739046400766,
+       "p99": 0.15815102883838578,
+       "max": 0.21908545792001632
+      },
+      "decode_wait": {
+       "mean": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "max": 0
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.3034903
+   }
+  },
+  {
+   "policy": "disagg",
+   "scale": 0.75,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "disagg",
+     "requests": 9045,
+     "completed": 2884,
+     "rejected": 0,
+     "timed_out": 6161,
+     "good": 812,
+     "duration_s": 1199.9075572365387,
+     "slo_attainment": 0.08977335544499723,
+     "ttft_attainment": 0.08977335544499723,
+     "tpot_attainment": 0.3188501934770592,
+     "token_weighted_attainment": 0.05766456466325211,
+     "goodput_rps": 0.6767187981298212,
+     "output_tok_s": 549.485663310999,
+     "ttft": {
+      "mean": 17.24185785209919,
+      "p50": 28.466146971865385,
+      "p90": 29.87442917222497,
+      "p99": 29.990293118546287,
+      "max": 29.999690277523314
+     },
+     "tpot": {
+      "mean": 0.011069421146890418,
+      "p50": 0.010024148565325236,
+      "p90": 0.015396691029747327,
+      "p99": 0.01889809800004808,
+      "max": 0.022744188267209812
+     },
+     "e2e": {
+      "mean": 19.77264349603489,
+      "p50": 29.625564587417188,
+      "p90": 32.59247751756028,
+      "p99": 36.90986489663148,
+      "max": 43.68958783431714
+     },
+     "hit_rate": 0.6554253363355119,
+     "preemptions": 0,
+     "prefill_tokens": 51347441,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 35.64960016417,
+     "decision_us": {
+      "mean": 40.295787728026546,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2011.1999999999998,
+      "max": 10186.8
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1535,
+       "busy": 0.8989197961581502,
+       "hit_rate": 0.42118205965212474,
+       "preemptions": 0,
+       "evictions": 199071,
+       "mean_batch_tokens": 7506.898648648648,
+       "prefill_tokens": 13175087,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1530,
+       "busy": 0.8930689393999675,
+       "hit_rate": 0.41693187966263945,
+       "preemptions": 0,
+       "evictions": 197144,
+       "mean_batch_tokens": 7700.1218887262075,
+       "prefill_tokens": 13049210,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1496,
+       "busy": 0.8720523330282338,
+       "hit_rate": 0.40203326432848213,
+       "preemptions": 0,
+       "evictions": 214155,
+       "mean_batch_tokens": 7959.4245524296675,
+       "prefill_tokens": 14138686,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1600,
+       "busy": 0.8687767258866328,
+       "hit_rate": 0.3937440126189251,
+       "preemptions": 0,
+       "evictions": 165041,
+       "mean_batch_tokens": 8033.572451558551,
+       "prefill_tokens": 10984458,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 794,
+       "busy": 0.8435265145354667,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.685992275975298,
+       "prefill_tokens": 0,
+       "decode_tokens": 180735
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 732,
+       "busy": 0.7793321734605394,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.7446668313977431,
+       "prefill_tokens": 0,
+       "decode_tokens": 169456
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 644,
+       "busy": 0.7296114374479178,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.8198062751090627,
+       "prefill_tokens": 0,
+       "decode_tokens": 147670
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 714,
+       "busy": 0.6498497244744035,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.920799874035585,
+       "prefill_tokens": 0,
+       "decode_tokens": 158587
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.08977335544499723,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.1644849174729653
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.079567929408185
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 17.181967301575817,
+       "p50": 28.413284305145964,
+       "p90": 29.818588046340246,
+       "p99": 29.939931337025772,
+       "max": 29.96649435935751
+      },
+      "kv_transfer": {
+       "mean": 0.059890550523384344,
+       "p50": 0.051989629440001295,
+       "p90": 0.09809368115203371,
+       "p99": 0.15638168791038695,
+       "max": 0.20561912063999443
+      },
+      "decode_wait": {
+       "mean": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "max": 0
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.2485863
+   }
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 0.75,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "disagg:5",
+     "requests": 9834,
+     "completed": 3619,
+     "rejected": 0,
+     "timed_out": 6215,
+     "good": 825,
+     "duration_s": 1196.4478969990876,
+     "slo_attainment": 0.08389261744966443,
+     "ttft_attainment": 0.08429936953426886,
+     "tpot_attainment": 0.36017897091722595,
+     "token_weighted_attainment": 0.05392841974253599,
+     "goodput_rps": 0.6895411008446356,
+     "output_tok_s": 697.9551738897301,
+     "ttft": {
+      "mean": 20.079245097414645,
+      "p50": 28.97411894637537,
+      "p90": 29.8614245854752,
+      "p99": 29.98799275574556,
+      "max": 29.999020558518623
+     },
+     "tpot": {
+      "mean": 0.0162755762386163,
+      "p50": 0.011824118776961936,
+      "p90": 0.02813274394881085,
+      "p99": 0.051423404876401575,
+      "max": 0.4208055674457521
+     },
+     "e2e": {
+      "mean": 23.733724975095445,
+      "p50": 30.573002121961736,
+      "p90": 33.78497832576271,
+      "p99": 42.12779345208046,
+      "max": 79.52571437952238
+     },
+     "hit_rate": 0.6559987304006394,
+     "preemptions": 93,
+     "prefill_tokens": 72267004,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 35.193821892720884,
+     "decision_us": {
+      "mean": 54.56255847061217,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2010.3,
+      "max": 10471.2
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1196,
+       "busy": 0.9097219108935127,
+       "hit_rate": 0.4147445170492812,
+       "preemptions": 0,
+       "evictions": 244607,
+       "mean_batch_tokens": 7534.266953357592,
+       "prefill_tokens": 16091654,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1300,
+       "busy": 0.9019258262641636,
+       "hit_rate": 0.4216026917307511,
+       "preemptions": 0,
+       "evictions": 202731,
+       "mean_batch_tokens": 7714.843797276853,
+       "prefill_tokens": 13406332,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1226,
+       "busy": 0.8942222820249207,
+       "hit_rate": 0.4051633906521348,
+       "preemptions": 0,
+       "evictions": 210023,
+       "mean_batch_tokens": 7890.186028560402,
+       "prefill_tokens": 13872070,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1227,
+       "busy": 0.880062094363434,
+       "hit_rate": 0.39423930581333,
+       "preemptions": 0,
+       "evictions": 220747,
+       "mean_batch_tokens": 8011.039097744361,
+       "prefill_tokens": 14559059,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1266,
+       "busy": 0.8738885023112604,
+       "hit_rate": 0.39667994629662306,
+       "preemptions": 0,
+       "evictions": 194170,
+       "mean_batch_tokens": 8015.973512632437,
+       "prefill_tokens": 12853013,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1117,
+       "busy": 0.9666328295153859,
+       "hit_rate": 0,
+       "preemptions": 69,
+       "evictions": 0,
+       "mean_batch_tokens": 14.967461859676686,
+       "prefill_tokens": 1192317,
+       "decode_tokens": 255755
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1250,
+       "busy": 0.9354419165075107,
+       "hit_rate": 0,
+       "preemptions": 16,
+       "evictions": 0,
+       "mean_batch_tokens": 4.392168732277694,
+       "prefill_tokens": 137522,
+       "decode_tokens": 276049
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1252,
+       "busy": 0.9188377730258831,
+       "hit_rate": 0,
+       "preemptions": 8,
+       "evictions": 0,
+       "mean_batch_tokens": 4.408975863306213,
+       "prefill_tokens": 155037,
+       "decode_tokens": 299621
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.08389261744966443,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.16835820895522388
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.07420640373780404
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0.003401360544217687
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 19.10638673392418,
+       "p50": 28.87740014646954,
+       "p90": 29.795194276634174,
+       "p99": 29.930221187064767,
+       "max": 29.96665970761478
+      },
+      "kv_transfer": {
+       "mean": 0.06251769900352497,
+       "p50": 0.054776220159965305,
+       "p90": 0.10341022361599812,
+       "p99": 0.16041941329920412,
+       "max": 0.220102576639988
+      },
+      "decode_wait": {
+       "mean": 0.9103406644869241,
+       "p50": 0,
+       "p90": 0.5975374461093172,
+       "p99": 17.25912943834482,
+       "max": 19.872664673300335
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.4722774
+   }
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 0.75,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "disagg:5",
+     "requests": 9045,
+     "completed": 3801,
+     "rejected": 0,
+     "timed_out": 5244,
+     "good": 925,
+     "duration_s": 1199.9075572365387,
+     "slo_attainment": 0.10226644555002765,
+     "ttft_attainment": 0.10491984521835268,
+     "tpot_attainment": 0.4107241569928137,
+     "token_weighted_attainment": 0.0653790982036268,
+     "goodput_rps": 0.770892719544439,
+     "output_tok_s": 719.0520592995285,
+     "ttft": {
+      "mean": 19.101711776022665,
+      "p50": 28.48961100011047,
+      "p90": 29.830538232356332,
+      "p99": 29.98210841649444,
+      "max": 29.99944003774806
+     },
+     "tpot": {
+      "mean": 0.01649864369986806,
+      "p50": 0.011753534549773098,
+      "p90": 0.026763465812505095,
+      "p99": 0.051433549973369366,
+      "max": 0.6126740609936405
+     },
+     "e2e": {
+      "mean": 22.80233090357804,
+      "p50": 30.22327805752343,
+      "p90": 33.3676226989578,
+      "p99": 41.747808435371326,
+      "max": 93.49470745808998
+     },
+     "hit_rate": 0.6515652228035723,
+     "preemptions": 85,
+     "prefill_tokens": 71163948,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 31.209403419082047,
+     "decision_us": {
+      "mean": 54.33290215588722,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2012.6999999999998,
+      "max": 10025.1
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1060,
+       "busy": 0.8817760848620269,
+       "hit_rate": 0.43459009813506505,
+       "preemptions": 0,
+       "evictions": 216074,
+       "mean_batch_tokens": 7347.0484517304185,
+       "prefill_tokens": 14264944,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1064,
+       "busy": 0.8689951856135032,
+       "hit_rate": 0.42498999377295493,
+       "preemptions": 0,
+       "evictions": 214053,
+       "mean_batch_tokens": 7564.492331288344,
+       "prefill_tokens": 14131125,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1026,
+       "busy": 0.847773487799208,
+       "hit_rate": 0.4174035701936096,
+       "preemptions": 0,
+       "evictions": 226131,
+       "mean_batch_tokens": 7818.349904397705,
+       "prefill_tokens": 14910694,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1072,
+       "busy": 0.8404049383986536,
+       "hit_rate": 0.410966673634182,
+       "preemptions": 0,
+       "evictions": 183675,
+       "mean_batch_tokens": 7991.199820788531,
+       "prefill_tokens": 12179316,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1022,
+       "busy": 0.8349377789189222,
+       "hit_rate": 0.4089443960817274,
+       "preemptions": 0,
+       "evictions": 208489,
+       "mean_batch_tokens": 7942.022412387938,
+       "prefill_tokens": 13771129,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1282,
+       "busy": 0.9637486698456762,
+       "hit_rate": 0,
+       "preemptions": 29,
+       "evictions": 0,
+       "mean_batch_tokens": 7.939683525268499,
+       "prefill_tokens": 523323,
+       "decode_tokens": 295044
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1242,
+       "busy": 0.9539430811959737,
+       "hit_rate": 0,
+       "preemptions": 2,
+       "evictions": 0,
+       "mean_batch_tokens": 3.6752942203025643,
+       "prefill_tokens": 56613,
+       "decode_tokens": 280349
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1277,
+       "busy": 0.9111865132995832,
+       "hit_rate": 0,
+       "preemptions": 54,
+       "evictions": 0,
+       "mean_batch_tokens": 16.313002694544053,
+       "prefill_tokens": 1326804,
+       "decode_tokens": 283583
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.10226644555002765,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.18554354012521343
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.09113038186520615
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 18.11679571868556,
+       "p50": 28.38132783929109,
+       "p90": 29.761480802394715,
+       "p99": 29.927766620702528,
+       "max": 29.967377591517675
+      },
+      "kv_transfer": {
+       "mean": 0.06289646608500941,
+       "p50": 0.054949235200012936,
+       "p90": 0.10503184639998153,
+       "p99": 0.16869351679997635,
+       "max": 0.2216859264000277
+      },
+      "decode_wait": {
+       "mean": 0.9220195912521083,
+       "p50": 0,
+       "p90": 3.826323364186777,
+       "p99": 12.441931148948413,
+       "max": 14.331693151416971
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.4491935
+   }
+  },
+  {
+   "policy": "abyss",
+   "scale": 1,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "abyss",
+     "requests": 9834,
+     "completed": 7890,
+     "rejected": 0,
+     "timed_out": 1944,
+     "good": 6891,
+     "duration_s": 897.3359227493157,
+     "slo_attainment": 0.700732153752288,
+     "ttft_attainment": 0.7780150498271303,
+     "tpot_attainment": 0.7030709782387635,
+     "token_weighted_attainment": 0.5636695885693077,
+     "goodput_rps": 7.6793983449218315,
+     "output_tok_s": 2014.295821861299,
+     "ttft": {
+      "mean": 0.8916372323110638,
+      "p50": 0.14829261674589134,
+      "p90": 0.6514946763295598,
+      "p99": 28.026470957434476,
+      "max": 29.9859107751451
+     },
+     "tpot": {
+      "mean": 0.029724336271587284,
+      "p50": 0.02478236942255136,
+      "p90": 0.031179877503163637,
+      "p99": 0.24783368927763988,
+      "max": 0.46710062345426406
+     },
+     "e2e": {
+      "mean": 7.645720583763061,
+      "p50": 4.656941459528042,
+      "p90": 12.53666007566672,
+      "p99": 72.6314697883965,
+      "max": 216.95660150473577
+     },
+     "hit_rate": 0.8809284773165423,
+     "preemptions": 83,
+     "prefill_tokens": 34956843,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.0737898767367486,
+     "decision_us": {
+      "mean": 1950.5717408989228,
+      "p50": 2007.7,
+      "p90": 4227.9400000000005,
+      "p99": 10332.301,
+      "max": 41334.1
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.17677010019811032,
+      "p50": 0.11362379379657982,
+      "p90": 0.42771665446508766,
+      "p99": 0.8411131191506912,
+      "max": 2.4376715661298394
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.18520853418538408,
+      "p50": 0.15249712998761172,
+      "p90": 0.37330414020928165,
+      "p99": 0.7712228919518164,
+      "max": 2.0105174099144407
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1504,
+       "busy": 1.0301285372602764,
+       "hit_rate": 0.3823101965800426,
+       "preemptions": 44,
+       "evictions": 122897,
+       "mean_batch_tokens": 815.873858481117,
+       "prefill_tokens": 8211970,
+       "decode_tokens": 81150
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1275,
+       "busy": 1.020228698517204,
+       "hit_rate": 0.45495814851432864,
+       "preemptions": 39,
+       "evictions": 96191,
+       "mean_batch_tokens": 516.1409837712907,
+       "prefill_tokens": 6478829,
+       "decode_tokens": 112176
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1111,
+       "busy": 0.9654893688083658,
+       "hit_rate": 0.9057898813644092,
+       "preemptions": 0,
+       "evictions": 49304,
+       "mean_batch_tokens": 98.01573493318789,
+       "prefill_tokens": 3341415,
+       "decode_tokens": 252822
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1483,
+       "busy": 0.9560918873215718,
+       "hit_rate": 0.9004038476318542,
+       "preemptions": 0,
+       "evictions": 59396,
+       "mean_batch_tokens": 110.81499439534944,
+       "prefill_tokens": 3925199,
+       "decode_tokens": 325775
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1086,
+       "busy": 0.9228403072137771,
+       "hit_rate": 0.8982209087216034,
+       "preemptions": 0,
+       "evictions": 48339,
+       "mean_batch_tokens": 103.21660333235896,
+       "prefill_tokens": 3279590,
+       "decode_tokens": 251450
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1069,
+       "busy": 0.911796952976734,
+       "hit_rate": 0.9016099023850875,
+       "preemptions": 0,
+       "evictions": 44944,
+       "mean_batch_tokens": 98.45001039902546,
+       "prefill_tokens": 3072084,
+       "decode_tokens": 241448
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1066,
+       "busy": 0.9083814243775026,
+       "hit_rate": 0.8985042470378809,
+       "preemptions": 0,
+       "evictions": 45065,
+       "mean_batch_tokens": 97.87855837802793,
+       "prefill_tokens": 3072830,
+       "decode_tokens": 248581
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1240,
+       "busy": 0.8852711501221988,
+       "hit_rate": 0.8998039480023576,
+       "preemptions": 0,
+       "evictions": 53423,
+       "mean_batch_tokens": 118.75296795226672,
+       "prefill_tokens": 3574926,
+       "decode_tokens": 286208
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.700732153752288,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9205970149253732
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.7217259859832349
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0.10997732426303855
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 22.5491327
+   }
+  },
+  {
+   "policy": "abyss",
+   "scale": 1,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "abyss",
+     "requests": 9045,
+     "completed": 7713,
+     "rejected": 0,
+     "timed_out": 1332,
+     "good": 6676,
+     "duration_s": 899.930667927404,
+     "slo_attainment": 0.7380873410724157,
+     "ttft_attainment": 0.8267551133222775,
+     "tpot_attainment": 0.741404090657822,
+     "token_weighted_attainment": 0.6214492810148341,
+     "goodput_rps": 7.418349255032325,
+     "output_tok_s": 1955.5684262356604,
+     "ttft": {
+      "mean": 0.8312024268493464,
+      "p50": 0.1481918444759458,
+      "p90": 0.6747760893453975,
+      "p99": 28.32376761593233,
+      "max": 29.999555508820208
+     },
+     "tpot": {
+      "mean": 0.0288794953917136,
+      "p50": 0.02442145013652136,
+      "p90": 0.03152685978264104,
+      "p99": 0.24152630903172162,
+      "max": 0.5214677333130855
+     },
+     "e2e": {
+      "mean": 7.3946659116516065,
+      "p50": 4.525609730659937,
+      "p90": 12.41748545797957,
+      "p99": 71.74496780623303,
+      "max": 334.6626919344978
+     },
+     "hit_rate": 0.887837623719897,
+     "preemptions": 77,
+     "prefill_tokens": 32192114,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.1894386620053097,
+     "decision_us": {
+      "mean": 1661.196484245438,
+      "p50": 1018.8,
+      "p90": 4066.5800000000004,
+      "p99": 10269.815999999999,
+      "max": 20817.2
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.17488248659870267,
+      "p50": 0.10993495469471128,
+      "p90": 0.42162745530201956,
+      "p99": 0.8686527601149389,
+      "max": 2.4808625963155393
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.18740589823949355,
+      "p50": 0.15117822099923872,
+      "p90": 0.38513883767798224,
+      "p99": 0.745080279882873,
+      "max": 1.4231653390998882
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1117,
+       "busy": 0.9932825633760995,
+       "hit_rate": 0.9009996786180824,
+       "preemptions": 0,
+       "evictions": 49912,
+       "mean_batch_tokens": 88.73519359406279,
+       "prefill_tokens": 3382958,
+       "decode_tokens": 251813
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1029,
+       "busy": 1.0022793153798977,
+       "hit_rate": 0.5723241398728106,
+       "preemptions": 38,
+       "evictions": 92245,
+       "mean_batch_tokens": 340.5312821731211,
+       "prefill_tokens": 6200741,
+       "decode_tokens": 130628
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1325,
+       "busy": 0.935255534149965,
+       "hit_rate": 0.8986853790633468,
+       "preemptions": 0,
+       "evictions": 53808,
+       "mean_batch_tokens": 99.11247834505248,
+       "prefill_tokens": 3583649,
+       "decode_tokens": 306714
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1179,
+       "busy": 0.9685510780939894,
+       "hit_rate": 0.42235815917336056,
+       "preemptions": 39,
+       "evictions": 89489,
+       "mean_batch_tokens": 688.6837003824344,
+       "prefill_tokens": 6084142,
+       "decode_tokens": 70420
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1247,
+       "busy": 0.9432397306745768,
+       "hit_rate": 0.9036259990648166,
+       "preemptions": 0,
+       "evictions": 51183,
+       "mean_batch_tokens": 96.78353547446775,
+       "prefill_tokens": 3437249,
+       "decode_tokens": 281368
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1122,
+       "busy": 0.8904451157654183,
+       "hit_rate": 0.9008988458790415,
+       "preemptions": 0,
+       "evictions": 49819,
+       "mean_batch_tokens": 108.92782948063645,
+       "prefill_tokens": 3380017,
+       "decode_tokens": 248369
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 902,
+       "busy": 0.8861547161635164,
+       "hit_rate": 0.9023331757708045,
+       "preemptions": 0,
+       "evictions": 39144,
+       "mean_batch_tokens": 86.48576559601966,
+       "prefill_tokens": 2731313,
+       "decode_tokens": 206349
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1124,
+       "busy": 0.8562300478680758,
+       "hit_rate": 0.8981258620856909,
+       "preemptions": 0,
+       "evictions": 50153,
+       "mean_batch_tokens": 114.03134766845855,
+       "prefill_tokens": 3392045,
+       "decode_tokens": 256502
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.7380873410724157,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.8975526465566306
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.753232922561996
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0.206993006993007
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 18.1613754
+   }
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 1,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "abyss-pool:40960,1",
+     "requests": 9834,
+     "completed": 6521,
+     "rejected": 0,
+     "timed_out": 3313,
+     "good": 6433,
+     "duration_s": 897.3359227493157,
+     "slo_attainment": 0.6541590400650803,
+     "ttft_attainment": 0.6579214968476713,
+     "tpot_attainment": 0.6554809843400448,
+     "token_weighted_attainment": 0.43881576441690306,
+     "goodput_rps": 7.1689986290643075,
+     "output_tok_s": 1667.7845632377378,
+     "ttft": {
+      "mean": 0.25412414380082293,
+      "p50": 0.10002932503698503,
+      "p90": 0.44038202024216844,
+      "p99": 1.1938070178047282,
+      "max": 29.984663427060212
+     },
+     "tpot": {
+      "mean": 0.016448611650642722,
+      "p50": 0.01536820498951449,
+      "p90": 0.020451963520339893,
+      "p99": 0.03132029451388294,
+      "max": 0.41229855639369234
+     },
+     "e2e": {
+      "mean": 4.068685212392314,
+      "p50": 2.9224615607186024,
+      "p90": 7.2642770557772,
+      "p99": 17.56651895699277,
+      "max": 411.5181686972343
+     },
+     "hit_rate": 0.8820617979164468,
+     "preemptions": 6,
+     "prefill_tokens": 21696582,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.355367072587177,
+     "decision_us": {
+      "mean": 785.8534573927197,
+      "p50": 0,
+      "p90": 2014.9,
+      "p99": 8248.232000000002,
+      "max": 12297.3
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.1722335250794332,
+      "p50": 0.10658683566534324,
+      "p90": 0.35204432017205245,
+      "p99": 0.9229140163130575,
+      "max": 53.93469160074347
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.16413488578098076,
+      "p50": 0.1326286857908822,
+      "p90": 0.33871412802464174,
+      "p99": 0.5784035391565407,
+      "max": 3.4057957579414784
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1176,
+       "busy": 0.9871708506462287,
+       "hit_rate": 0.8880062616628731,
+       "preemptions": 0,
+       "evictions": 44850,
+       "mean_batch_tokens": 49.85123942049938,
+       "prefill_tokens": 3034117,
+       "decode_tokens": 276105
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 923,
+       "busy": 0.9414725965432003,
+       "hit_rate": 0.8873353521805049,
+       "preemptions": 0,
+       "evictions": 35280,
+       "mean_batch_tokens": 44.72600963935516,
+       "prefill_tokens": 2488483,
+       "decode_tokens": 202681
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 864,
+       "busy": 0.9209057823212023,
+       "hit_rate": 0.8827056191399433,
+       "preemptions": 0,
+       "evictions": 34118,
+       "mean_batch_tokens": 43.89962044874379,
+       "prefill_tokens": 2412668,
+       "decode_tokens": 201291
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1019,
+       "busy": 0.9311287709985923,
+       "hit_rate": 0.8851247852019944,
+       "preemptions": 0,
+       "evictions": 41213,
+       "mean_batch_tokens": 49.270491671876755,
+       "prefill_tokens": 2845501,
+       "decode_tokens": 227943
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 892,
+       "busy": 0.9040735210665234,
+       "hit_rate": 0.8842686915295725,
+       "preemptions": 0,
+       "evictions": 35399,
+       "mean_batch_tokens": 48.507735204173414,
+       "prefill_tokens": 2493366,
+       "decode_tokens": 203179
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 875,
+       "busy": 0.8878971409382641,
+       "hit_rate": 0.8896953553995132,
+       "preemptions": 0,
+       "evictions": 32249,
+       "mean_batch_tokens": 47.12509678759608,
+       "prefill_tokens": 2299526,
+       "decode_tokens": 195795
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 712,
+       "busy": 0.8342554827746916,
+       "hit_rate": 0.8843185717180048,
+       "preemptions": 0,
+       "evictions": 27353,
+       "mean_batch_tokens": 41.9866520070212,
+       "prefill_tokens": 2007548,
+       "decode_tokens": 169166
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 3373,
+       "busy": 0.9377361530180008,
+       "hit_rate": 0.2880128748887843,
+       "preemptions": 6,
+       "evictions": 58048,
+       "mean_batch_tokens": 4786.318297872341,
+       "prefill_tokens": 4115373,
+       "decode_tokens": 13882
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6541590400650803,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9964179104477612
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.6546653840868489
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 10.5708852
+   }
+  },
+  {
+   "policy": "abyss-pool:40960,1",
+   "scale": 1,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "abyss-pool:40960,1",
+     "requests": 9045,
+     "completed": 6197,
+     "rejected": 0,
+     "timed_out": 2848,
+     "good": 6107,
+     "duration_s": 899.930667927404,
+     "slo_attainment": 0.6751796572692095,
+     "ttft_attainment": 0.6792703150912106,
+     "tpot_attainment": 0.6760641238253179,
+     "token_weighted_attainment": 0.4603656486216926,
+     "goodput_rps": 6.786078325416778,
+     "output_tok_s": 1567.3929673366642,
+     "ttft": {
+      "mean": 0.259602672327841,
+      "p50": 0.0983402670061082,
+      "p90": 0.4391853490891267,
+      "p99": 1.2193964999727547,
+      "max": 29.94751208436753
+     },
+     "tpot": {
+      "mean": 0.016326916186269667,
+      "p50": 0.015015503677434393,
+      "p90": 0.020127607398256107,
+      "p99": 0.03965672026050735,
+      "max": 0.4309688840500939
+     },
+     "e2e": {
+      "mean": 3.9386521031223345,
+      "p50": 2.8478422398439847,
+      "p90": 7.362673432165577,
+      "p99": 18.446756101156446,
+      "max": 234.73846384800896
+     },
+     "hit_rate": 0.8792231108198486,
+     "preemptions": 13,
+     "prefill_tokens": 21156388,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.5703033719249544,
+     "decision_us": {
+      "mean": 720.8600552791585,
+      "p50": 0,
+      "p90": 2014.2,
+      "p99": 6973.687999999956,
+      "max": 27150.1
+     },
+     "pred_abs_rel_error": {
+      "mean": 0.1539190030598669,
+      "p50": 0.10411071307442894,
+      "p90": 0.3368850579019645,
+      "p99": 0.8723716971477683,
+      "max": 3.6547044495203327
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0.1597652999064842,
+      "p50": 0.1276983788066379,
+      "p90": 0.33560014781076947,
+      "p99": 0.5772312076858073,
+      "max": 1.284224207936208
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 959,
+       "busy": 0.9620325960498298,
+       "hit_rate": 0.8909291408900557,
+       "preemptions": 0,
+       "evictions": 34038,
+       "mean_batch_tokens": 40.32314390255199,
+       "prefill_tokens": 2399215,
+       "decode_tokens": 212636
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 982,
+       "busy": 0.9607750741734961,
+       "hit_rate": 0.8846517333813992,
+       "preemptions": 0,
+       "evictions": 37758,
+       "mean_batch_tokens": 46.397051884873825,
+       "prefill_tokens": 2626334,
+       "decode_tokens": 225368
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 959,
+       "busy": 0.8951942091768034,
+       "hit_rate": 0.8844707333506234,
+       "preemptions": 0,
+       "evictions": 38139,
+       "mean_batch_tokens": 48.07692693613392,
+       "prefill_tokens": 2658480,
+       "decode_tokens": 216376
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 789,
+       "busy": 0.8902654582966574,
+       "hit_rate": 0.8844188875554149,
+       "preemptions": 0,
+       "evictions": 29232,
+       "mean_batch_tokens": 41.08091204746078,
+       "prefill_tokens": 2119245,
+       "decode_tokens": 179725
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 936,
+       "busy": 0.918717918996778,
+       "hit_rate": 0.8853113560484102,
+       "preemptions": 0,
+       "evictions": 36571,
+       "mean_batch_tokens": 47.195116140559854,
+       "prefill_tokens": 2547801,
+       "decode_tokens": 225620
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 749,
+       "busy": 0.7933051088385814,
+       "hit_rate": 0.8768190173995649,
+       "preemptions": 0,
+       "evictions": 29513,
+       "mean_batch_tokens": 42.35071774709701,
+       "prefill_tokens": 2147969,
+       "decode_tokens": 167980
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 744,
+       "busy": 0.8195104337988152,
+       "hit_rate": 0.8802206439918838,
+       "preemptions": 0,
+       "evictions": 28883,
+       "mean_batch_tokens": 46.05227171582312,
+       "prefill_tokens": 2115557,
+       "decode_tokens": 160991
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 2927,
+       "busy": 0.917027726167913,
+       "hit_rate": 0.2976561214563243,
+       "preemptions": 13,
+       "evictions": 64853,
+       "mean_batch_tokens": 3123.4832254267217,
+       "prefill_tokens": 4541787,
+       "decode_tokens": 15652
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6751796572692095,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.9965850882185544
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.6627110908261068
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 9.2121019
+   }
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 1,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "sita:40960,1",
+     "requests": 9834,
+     "completed": 6521,
+     "rejected": 0,
+     "timed_out": 3313,
+     "good": 6359,
+     "duration_s": 897.3359227493157,
+     "slo_attainment": 0.6466341264998983,
+     "ttft_attainment": 0.6569046166361603,
+     "tpot_attainment": 0.6489729509863738,
+     "token_weighted_attainment": 0.43272433527893506,
+     "goodput_rps": 7.086532299427939,
+     "output_tok_s": 1667.7845632377378,
+     "ttft": {
+      "mean": 0.2648730727063177,
+      "p50": 0.09364917379593862,
+      "p90": 0.48152487412357914,
+      "p99": 1.516961636759749,
+      "max": 29.984663427060212
+     },
+     "tpot": {
+      "mean": 0.016824299597366348,
+      "p50": 0.015044951315717316,
+      "p90": 0.0217799702519191,
+      "p99": 0.04156573450441249,
+      "max": 0.41229855639369234
+     },
+     "e2e": {
+      "mean": 4.1640719507049395,
+      "p50": 2.9858954317001576,
+      "p90": 7.520724113863878,
+      "p99": 18.175645815099692,
+      "max": 411.5181686972343
+     },
+     "hit_rate": 0.8571860818118088,
+     "preemptions": 6,
+     "prefill_tokens": 25607174,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.379488068303765,
+     "decision_us": {
+      "mean": 56.98409599349196,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2011.4,
+      "max": 12089.3
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1100,
+       "busy": 0.9852366419644251,
+       "hit_rate": 0.8658324723121442,
+       "preemptions": 0,
+       "evictions": 51347,
+       "mean_batch_tokens": 55.69733594603085,
+       "prefill_tokens": 3471363,
+       "decode_tokens": 252171
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 912,
+       "busy": 0.9812952717387986,
+       "hit_rate": 0.8620875983381041,
+       "preemptions": 0,
+       "evictions": 44648,
+       "mean_batch_tokens": 56.29717287880344,
+       "prefill_tokens": 3084419,
+       "decode_tokens": 205250
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 916,
+       "busy": 0.9677165489577199,
+       "hit_rate": 0.8522415362568071,
+       "preemptions": 0,
+       "evictions": 46823,
+       "mean_batch_tokens": 58.8084493518963,
+       "prefill_tokens": 3222058,
+       "decode_tokens": 207886
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1046,
+       "busy": 0.9422010527108979,
+       "hit_rate": 0.8661874457519687,
+       "preemptions": 0,
+       "evictions": 47117,
+       "mean_batch_tokens": 56.29205256978868,
+       "prefill_tokens": 3208997,
+       "decode_tokens": 243282
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 901,
+       "busy": 0.940249143269951,
+       "hit_rate": 0.8676051675786688,
+       "preemptions": 0,
+       "evictions": 42099,
+       "mean_batch_tokens": 56.005213932487635,
+       "prefill_tokens": 2921317,
+       "decode_tokens": 204446
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 827,
+       "busy": 0.8964102166103507,
+       "hit_rate": 0.8603980439604597,
+       "preemptions": 0,
+       "evictions": 39835,
+       "mean_batch_tokens": 58.336218375499335,
+       "prefill_tokens": 2790384,
+       "decode_tokens": 188730
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 759,
+       "busy": 0.8902889565156445,
+       "hit_rate": 0.8464007180269041,
+       "preemptions": 0,
+       "evictions": 39695,
+       "mean_batch_tokens": 55.396725840473394,
+       "prefill_tokens": 2793263,
+       "decode_tokens": 174395
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 3373,
+       "busy": 0.9377361530180008,
+       "hit_rate": 0.2880128748887843,
+       "preemptions": 6,
+       "evictions": 58048,
+       "mean_batch_tokens": 4786.318297872341,
+       "prefill_tokens": 4115373,
+       "decode_tokens": 13882
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6466341264998983,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.9904477611940299
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.6458705510512573
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.5187257
+   }
+  },
+  {
+   "policy": "sita:40960,1",
+   "scale": 1,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "sita:40960,1",
+     "requests": 9045,
+     "completed": 6197,
+     "rejected": 0,
+     "timed_out": 2848,
+     "good": 6080,
+     "duration_s": 899.930667927404,
+     "slo_attainment": 0.6721945826423439,
+     "ttft_attainment": 0.677943615257048,
+     "tpot_attainment": 0.6744057490326147,
+     "token_weighted_attainment": 0.4578244833122527,
+     "goodput_rps": 6.7560760141696425,
+     "output_tok_s": 1567.3929673366642,
+     "ttft": {
+      "mean": 0.26974608138022016,
+      "p50": 0.09217382099467386,
+      "p90": 0.4795354962711147,
+      "p99": 1.584942088734392,
+      "max": 29.94751208436753
+     },
+     "tpot": {
+      "mean": 0.016391493305196944,
+      "p50": 0.01470789658842356,
+      "p90": 0.020702454608245928,
+      "p99": 0.04297859276362249,
+      "max": 0.4309688840500939
+     },
+     "e2e": {
+      "mean": 3.9611116426709745,
+      "p50": 2.8676300770844136,
+      "p90": 7.241719392826233,
+      "p99": 19.03363845004136,
+      "max": 234.73846384800896
+     },
+     "hit_rate": 0.8560175832871265,
+     "preemptions": 13,
+     "prefill_tokens": 24575140,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 3.5825222486243535,
+     "decision_us": {
+      "mean": 58.87419568822555,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2012.1,
+      "max": 10486.7
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 990,
+       "busy": 0.9891784459471888,
+       "hit_rate": 0.8555518688115217,
+       "preemptions": 0,
+       "evictions": 48412,
+       "mean_batch_tokens": 59.57509904745849,
+       "prefill_tokens": 3306391,
+       "decode_tokens": 227306
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 947,
+       "busy": 0.9755608389557769,
+       "hit_rate": 0.8672281603194686,
+       "preemptions": 0,
+       "evictions": 43500,
+       "mean_batch_tokens": 52.92516033547114,
+       "prefill_tokens": 3001379,
+       "decode_tokens": 217000
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 946,
+       "busy": 0.935235566780381,
+       "hit_rate": 0.8567322834756695,
+       "preemptions": 0,
+       "evictions": 44195,
+       "mean_batch_tokens": 50.21013901504072,
+       "prefill_tokens": 3048186,
+       "decode_tokens": 213314
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 811,
+       "busy": 0.9127102826712319,
+       "hit_rate": 0.8730216560655568,
+       "preemptions": 0,
+       "evictions": 34892,
+       "mean_batch_tokens": 48.67253076824607,
+       "prefill_tokens": 2481488,
+       "decode_tokens": 180072
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 925,
+       "busy": 0.9188901314809355,
+       "hit_rate": 0.8660769130667035,
+       "preemptions": 0,
+       "evictions": 42449,
+       "mean_batch_tokens": 52.8388991441517,
+       "prefill_tokens": 2943300,
+       "decode_tokens": 205370
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 798,
+       "busy": 0.8954855140550936,
+       "hit_rate": 0.8470719151388099,
+       "preemptions": 0,
+       "evictions": 40541,
+       "mean_batch_tokens": 50.77897918065816,
+       "prefill_tokens": 2840912,
+       "decode_tokens": 183484
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 701,
+       "busy": 0.8640961591909382,
+       "hit_rate": 0.8543536078009601,
+       "preemptions": 0,
+       "evictions": 33564,
+       "mean_batch_tokens": 49.88655657634609,
+       "prefill_tokens": 2411697,
+       "decode_tokens": 162150
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 2927,
+       "busy": 0.917027726167913,
+       "hit_rate": 0.2976561214563243,
+       "preemptions": 13,
+       "evictions": 64853,
+       "mean_batch_tokens": 3123.4832254267217,
+       "prefill_tokens": 4541787,
+       "decode_tokens": 15652
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.6721945826423439,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.993739328400683
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.6593640651148638
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ]
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.3286755000000001
+   }
+  },
+  {
+   "policy": "disagg",
+   "scale": 1,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "disagg",
+     "requests": 9834,
+     "completed": 1946,
+     "rejected": 0,
+     "timed_out": 7888,
+     "good": 613,
+     "duration_s": 897.3359227493157,
+     "slo_attainment": 0.06233475696562945,
+     "ttft_attainment": 0.06233475696562945,
+     "tpot_attainment": 0.19788488916005695,
+     "token_weighted_attainment": 0.03784716076293188,
+     "goodput_rps": 0.6831332441499177,
+     "output_tok_s": 495.9313326457813,
+     "ttft": {
+      "mean": 16.24908609165179,
+      "p50": 22.29349847203703,
+      "p90": 29.90944898312867,
+      "p99": 29.988949281878817,
+      "max": 29.999875787485166
+     },
+     "tpot": {
+      "mean": 0.01242718267922914,
+      "p50": 0.010387699118089615,
+      "p90": 0.018927846328921902,
+      "p99": 0.023379762592894624,
+      "max": 0.025273003038027608
+     },
+     "e2e": {
+      "mean": 19.06931950588703,
+      "p50": 26.201980147758135,
+      "p90": 32.477319359459926,
+      "p99": 36.65768085906545,
+      "max": 44.28842501270242
+     },
+     "hit_rate": 0.6866980607378016,
+     "preemptions": 0,
+     "prefill_tokens": 33619694,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 34.52363875169455,
+     "decision_us": {
+      "mean": 24.796908684157,
+      "p50": 0,
+      "p90": 0,
+      "p99": 1670.6810000000164,
+      "max": 7690.9
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1928,
+       "busy": 0.9402114120336118,
+       "hit_rate": 0.41927373464452233,
+       "preemptions": 0,
+       "evictions": 144061,
+       "mean_batch_tokens": 7515.256533976679,
+       "prefill_tokens": 9656418,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 2009,
+       "busy": 0.9361225527828954,
+       "hit_rate": 0.3939421781824625,
+       "preemptions": 0,
+       "evictions": 112149,
+       "mean_batch_tokens": 7860.910975035327,
+       "prefill_tokens": 7596495,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1974,
+       "busy": 0.9288538747872218,
+       "hit_rate": 0.4068452753110979,
+       "preemptions": 0,
+       "evictions": 111252,
+       "mean_batch_tokens": 7941.100524059076,
+       "prefill_tokens": 7538028,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1977,
+       "busy": 0.9199281464515567,
+       "hit_rate": 0.39611923044234704,
+       "preemptions": 0,
+       "evictions": 131406,
+       "mean_batch_tokens": 8024.088607594937,
+       "prefill_tokens": 8828753,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 532,
+       "busy": 0.785016716976221,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.736180904522613,
+       "prefill_tokens": 0,
+       "decode_tokens": 124380
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 487,
+       "busy": 0.69499905742162,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.7844031391986783,
+       "prefill_tokens": 0,
+       "decode_tokens": 108001
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 444,
+       "busy": 0.6432556502062162,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.87350260062705,
+       "prefill_tokens": 0,
+       "decode_tokens": 103378
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 483,
+       "busy": 0.5170323120079651,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 2.2040296576228715,
+       "prefill_tokens": 0,
+       "decode_tokens": 107312
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.06233475696562945,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.1373134328358209
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.05263157894736842
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 16.19102270427583,
+       "p50": 22.220474408037035,
+       "p90": 29.857318595420196,
+       "p99": 29.945910883702147,
+       "max": 29.970397010472595
+      },
+      "kv_transfer": {
+       "mean": 0.058063387375950126,
+       "p50": 0.0503708902399751,
+       "p90": 0.09578471680001144,
+       "p99": 0.15503804262399112,
+       "max": 0.1997969024000099
+      },
+      "decode_wait": {
+       "mean": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "max": 0
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 0.7007242
+   }
+  },
+  {
+   "policy": "disagg",
+   "scale": 1,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "disagg",
+     "requests": 9045,
+     "completed": 2093,
+     "rejected": 0,
+     "timed_out": 6952,
+     "good": 610,
+     "duration_s": 899.930667927404,
+     "slo_attainment": 0.06744057490326147,
+     "ttft_attainment": 0.06744057490326147,
+     "tpot_attainment": 0.23139856274184634,
+     "token_weighted_attainment": 0.040867258091906375,
+     "goodput_rps": 0.677829994842678,
+     "output_tok_s": 533.3999796956833,
+     "ttft": {
+      "mean": 15.534578549653917,
+      "p50": 14.772438428475056,
+      "p90": 29.877770895715265,
+      "p99": 29.986543690682044,
+      "max": 29.998802101661965
+     },
+     "tpot": {
+      "mean": 0.01188067076633489,
+      "p50": 0.010390475735954861,
+      "p90": 0.017292824886730444,
+      "p99": 0.020000251824048316,
+      "max": 0.021570073162291585
+     },
+     "e2e": {
+      "mean": 18.262500022182213,
+      "p50": 19.275704444761658,
+      "p90": 32.34321250090777,
+      "p99": 36.497183632685044,
+      "max": 42.47421491783791
+     },
+     "hit_rate": 0.6806640541116247,
+     "preemptions": 0,
+     "prefill_tokens": 33755108,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 34.597006659614514,
+     "decision_us": {
+      "mean": 32.869607517965726,
+      "p50": 0,
+      "p90": 0,
+      "p99": 1962.4479999999498,
+      "max": 10557.5
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1759,
+       "busy": 0.9261636490272844,
+       "hit_rate": 0.42563050523693097,
+       "preemptions": 0,
+       "evictions": 126004,
+       "mean_batch_tokens": 7496.895042429656,
+       "prefill_tokens": 8488724,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1722,
+       "busy": 0.9180473945337909,
+       "hit_rate": 0.4081567675680813,
+       "preemptions": 0,
+       "evictions": 133228,
+       "mean_batch_tokens": 7759.068807339449,
+       "prefill_tokens": 8949159,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1684,
+       "busy": 0.8998889925875198,
+       "hit_rate": 0.40829059567251996,
+       "preemptions": 0,
+       "evictions": 135390,
+       "mean_batch_tokens": 7934.956074766355,
+       "prefill_tokens": 9086611,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1787,
+       "busy": 0.8922159748977528,
+       "hit_rate": 0.40320325743284957,
+       "preemptions": 0,
+       "evictions": 106449,
+       "mean_batch_tokens": 8055.429102496017,
+       "prefill_tokens": 7230614,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 554,
+       "busy": 0.8120202714688792,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.7276806953927657,
+       "prefill_tokens": 0,
+       "decode_tokens": 134360
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 562,
+       "busy": 0.6977583325940064,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 1.8916786559613867,
+       "prefill_tokens": 0,
+       "decode_tokens": 122280
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 468,
+       "busy": 0.6515094676241628,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 2.0493884617532623,
+       "prefill_tokens": 0,
+       "decode_tokens": 110087
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 509,
+       "busy": 0.5400989957251466,
+       "hit_rate": 0,
+       "preemptions": 0,
+       "evictions": 0,
+       "mean_batch_tokens": 2.212158586803,
+       "prefill_tokens": 0,
+       "decode_tokens": 111203
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.06744057490326147,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.14114968696642002
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.055073786703179674
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 15.477149355812646,
+       "p50": 14.678879366957233,
+       "p90": 29.834046962455908,
+       "p99": 29.942191087148696,
+       "max": 29.968697327206883
+      },
+      "kv_transfer": {
+       "mean": 0.05742919384126176,
+       "p50": 0.05026472192000142,
+       "p90": 0.09479774463999889,
+       "p99": 0.144167533875202,
+       "max": 0.1977469363199873
+      },
+      "decode_wait": {
+       "mean": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "max": 0
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 0.9421419
+   }
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 1,
+   "seed": 1,
+   "result": {
+    "summary": {
+     "policy": "disagg:5",
+     "requests": 9834,
+     "completed": 2405,
+     "rejected": 0,
+     "timed_out": 7429,
+     "good": 583,
+     "duration_s": 897.3359227493157,
+     "slo_attainment": 0.0592841163310962,
+     "ttft_attainment": 0.06243644498678056,
+     "tpot_attainment": 0.22320520642668293,
+     "token_weighted_attainment": 0.03513918431015569,
+     "goodput_rps": 0.6497009483513899,
+     "output_tok_s": 628.5527924391012,
+     "ttft": {
+      "mean": 19.874940741691457,
+      "p50": 29.24501297654996,
+      "p90": 29.91490596401409,
+      "p99": 29.988527759938894,
+      "max": 29.99977930873081
+     },
+     "tpot": {
+      "mean": 0.020642888566635223,
+      "p50": 0.011164307888532288,
+      "p90": 0.02896535703313632,
+      "p99": 0.1369648249961876,
+      "max": 0.3381465850670382
+     },
+     "e2e": {
+      "mean": 24.520501979131026,
+      "p50": 30.82031939606327,
+      "p90": 35.31546256790118,
+      "p99": 53.64130212310898,
+      "max": 72.40325753447883
+     },
+     "hit_rate": 0.7108593456951934,
+     "preemptions": 251,
+     "prefill_tokens": 51231376,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 37.68525738900858,
+     "decision_us": {
+      "mean": 45.177333740085416,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2009.8,
+      "max": 23570.6
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1451,
+       "busy": 0.9318392621751644,
+       "hit_rate": 0.4212274649683951,
+       "preemptions": 0,
+       "evictions": 160771,
+       "mean_batch_tokens": 7411.854924397221,
+       "prefill_tokens": 10718301,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1493,
+       "busy": 0.9250919895783601,
+       "hit_rate": 0.4229589110338719,
+       "preemptions": 0,
+       "evictions": 132231,
+       "mean_batch_tokens": 7782.546912980068,
+       "prefill_tokens": 8889678,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1500,
+       "busy": 0.9202931851642654,
+       "hit_rate": 0.4158478386237377,
+       "preemptions": 0,
+       "evictions": 135769,
+       "mean_batch_tokens": 7843.780629539951,
+       "prefill_tokens": 9110805,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1485,
+       "busy": 0.9080615712487061,
+       "hit_rate": 0.4119171164023467,
+       "preemptions": 0,
+       "evictions": 149981,
+       "mean_batch_tokens": 7986.345276872964,
+       "prefill_tokens": 10019792,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1500,
+       "busy": 0.9012364792703496,
+       "hit_rate": 0.39609707363073837,
+       "preemptions": 0,
+       "evictions": 127534,
+       "mean_batch_tokens": 8093.0299432111515,
+       "prefill_tokens": 8580391,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 817,
+       "busy": 0.9351475967932052,
+       "hit_rate": 0,
+       "preemptions": 82,
+       "evictions": 0,
+       "mean_batch_tokens": 18.25763602982085,
+       "prefill_tokens": 1122854,
+       "decode_tokens": 189797
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 757,
+       "busy": 0.9136383981305898,
+       "hit_rate": 0,
+       "preemptions": 68,
+       "evictions": 0,
+       "mean_batch_tokens": 19.263333237185957,
+       "prefill_tokens": 1152475,
+       "decode_tokens": 183206
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 831,
+       "busy": 0.8629399509523408,
+       "hit_rate": 0,
+       "preemptions": 101,
+       "evictions": 0,
+       "mean_batch_tokens": 25.138828454187436,
+       "prefill_tokens": 1637080,
+       "decode_tokens": 188552
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.0592841163310962,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1675,
+       "attainment": 0.13611940298507463
+      },
+      {
+       "label": "16k-64k",
+       "requests": 7277,
+       "attainment": 0.0487838394942971
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 882,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 17.550864940547843,
+       "p50": 29.034752889639208,
+       "p90": 29.853287704381593,
+       "p99": 29.94041253761683,
+       "max": 29.970710056915664
+      },
+      "kv_transfer": {
+       "mean": 0.0566996944025273,
+       "p50": 0.05014413568000009,
+       "p90": 0.09211548723200165,
+       "p99": 0.1405132465152276,
+       "max": 0.17228226815998937
+      },
+      "decode_wait": {
+       "mean": 2.2673761067411173,
+       "p50": 0,
+       "p90": 5.130692431770141,
+       "p99": 28.711433456548406,
+       "max": 29.31343999765656
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 0.9878643
+   }
+  },
+  {
+   "policy": "disagg:5",
+   "scale": 1,
+   "seed": 2,
+   "result": {
+    "summary": {
+     "policy": "disagg:5",
+     "requests": 9045,
+     "completed": 2632,
+     "rejected": 0,
+     "timed_out": 6413,
+     "good": 677,
+     "duration_s": 899.930667927404,
+     "slo_attainment": 0.07484798231066887,
+     "ttft_attainment": 0.07893864013266998,
+     "tpot_attainment": 0.27551133222775015,
+     "token_weighted_attainment": 0.04394641117503292,
+     "goodput_rps": 0.7522801746040869,
+     "output_tok_s": 662.2999095837906,
+     "ttft": {
+      "mean": 18.57279745111248,
+      "p50": 28.759473343318376,
+      "p90": 29.87890694207745,
+      "p99": 29.987570333852087,
+      "max": 29.99851041230579
+     },
+     "tpot": {
+      "mean": 0.018955496435520712,
+      "p50": 0.011238852591612274,
+      "p90": 0.029458148006612107,
+      "p99": 0.1217935957260044,
+      "max": 0.544837430910003
+     },
+     "e2e": {
+      "mean": 22.797225563529594,
+      "p50": 30.438477350799246,
+      "p90": 33.819497910630446,
+      "p99": 48.06685580466627,
+      "max": 96.51024543856892
+     },
+     "hit_rate": 0.6934252987127705,
+     "preemptions": 183,
+     "prefill_tokens": 50562477,
+     "cost_per_hour": 19.92,
+     "usd_per_m_good_tokens": 32.16141600271027,
+     "decision_us": {
+      "mean": 43.97236042012162,
+      "p50": 0,
+      "p90": 0,
+      "p99": 2008.5,
+      "max": 10412.6
+     },
+     "pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "tpot_pred_abs_rel_error": {
+      "mean": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+     },
+     "replicas": [
+      {
+       "name": "H100 SXM x1",
+       "requests": 1274,
+       "busy": 0.9171089836116653,
+       "hit_rate": 0.440064981103829,
+       "preemptions": 0,
+       "evictions": 145944,
+       "mean_batch_tokens": 7373.176958525346,
+       "prefill_tokens": 9765537,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1293,
+       "busy": 0.9060884450697174,
+       "hit_rate": 0.4183605640574065,
+       "preemptions": 0,
+       "evictions": 148853,
+       "mean_batch_tokens": 7603.692271442036,
+       "prefill_tokens": 9951439,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1245,
+       "busy": 0.8875889237625113,
+       "hit_rate": 0.4067050547139074,
+       "preemptions": 0,
+       "evictions": 155795,
+       "mean_batch_tokens": 7786.339436619718,
+       "prefill_tokens": 10395790,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1356,
+       "busy": 0.8809409762440791,
+       "hit_rate": 0.40313674807502703,
+       "preemptions": 0,
+       "evictions": 122586,
+       "mean_batch_tokens": 7914.280494357872,
+       "prefill_tokens": 8264768,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 1245,
+       "busy": 0.8729870432276319,
+       "hit_rate": 0.39080912801668094,
+       "preemptions": 0,
+       "evictions": 141865,
+       "mean_batch_tokens": 7963.402603905859,
+       "prefill_tokens": 9499770,
+       "decode_tokens": 0
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 939,
+       "busy": 0.9167250002475543,
+       "hit_rate": 0,
+       "preemptions": 37,
+       "evictions": 0,
+       "mean_batch_tokens": 9.487241782342048,
+       "prefill_tokens": 511757,
+       "decode_tokens": 210668
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 831,
+       "busy": 0.8995403129688321,
+       "hit_rate": 0,
+       "preemptions": 49,
+       "evictions": 0,
+       "mean_batch_tokens": 15.490171526845385,
+       "prefill_tokens": 841273,
+       "decode_tokens": 185524
+      },
+      {
+       "name": "H100 SXM x1",
+       "requests": 862,
+       "busy": 0.8583587852428134,
+       "hit_rate": 0,
+       "preemptions": 97,
+       "evictions": 0,
+       "mean_batch_tokens": 21.365018161497623,
+       "prefill_tokens": 1332143,
+       "decode_tokens": 197165
+      }
+     ],
+     "class_attainment": [
+      0,
+      0.07484798231066887,
+      0
+     ],
+     "length_attainment": [
+      {
+       "label": "\u003c4k",
+       "requests": 0,
+       "attainment": 0
+      },
+      {
+       "label": "4k-16k",
+       "requests": 1757,
+       "attainment": 0.1616391576550939
+      },
+      {
+       "label": "16k-64k",
+       "requests": 6573,
+       "attainment": 0.05979005020538567
+      },
+      {
+       "label": "\u003e64k",
+       "requests": 715,
+       "attainment": 0
+      }
+     ],
+     "ttft_split": {
+      "prefill": {
+       "mean": 16.35893425360472,
+       "p50": 28.25653374510486,
+       "p90": 29.819499615977758,
+       "p99": 29.939156253345026,
+       "max": 29.967025891777553
+      },
+      "kv_transfer": {
+       "mean": 0.057323088558297194,
+       "p50": 0.050298800639978936,
+       "p90": 0.09367576831999146,
+       "p99": 0.14280789780478928,
+       "max": 0.208447654400004
+      },
+      "decode_wait": {
+       "mean": 2.15654010894946,
+       "p50": 0,
+       "p90": 4.0638240973247495,
+       "p99": 27.5106712642733,
+       "max": 28.935177025618657
+      }
+     }
+    },
+    "fleet": [
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1",
+     "H100 SXM x1"
+    ],
+    "wall_s": 1.1033986
+   }
+  }
+ ]
+}
