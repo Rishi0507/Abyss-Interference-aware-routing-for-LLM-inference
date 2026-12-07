@@ -182,7 +182,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | P0.1 | Merge the `hybrid` branch | Rishi | none | none | `hybrid` | Merged | #27 |
 | P0.2 | Publish this plan and invite Vidhi | Rishi | none | P0.1 | `main` | In progress | |
 | P0.3 | Environment setup and golden baseline | Vidhi | none | P0.2 | none | Done | |
-| A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | In progress | |
+| A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | In review | |
 | A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | Blocked | |
 | A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Blocked | |
 | A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Blocked | |
