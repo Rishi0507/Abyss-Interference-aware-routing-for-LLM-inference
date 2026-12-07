@@ -43,6 +43,7 @@ type Replica struct {
 	MemUtil  float64
 	Label    string
 	KVTokens int
+	Shape    string
 
 	weightBytesGPU  float64
 	denseBytesGPU   float64
@@ -119,6 +120,9 @@ func (r *Replica) StepTime(b Batch) float64 {
 	if b.Tokens == 0 {
 		return 0
 	}
+	if r.Shape == "graph-pad" && b.Tokens == b.Seqs {
+		b.Tokens = graphSize(b.Tokens)
+	}
 	load := 0.0
 	if b.LoadTokens > 0 && r.HW.HostBW > 0 {
 		load = float64(b.LoadTokens) * r.kvBytesTokenGPU / r.HW.HostBW
@@ -137,11 +141,26 @@ func (r *Replica) StepTime(b Batch) float64 {
 	kv := (b.KVTokens + n) * r.kvBytesTokenGPU
 	tm := (weights + kv) / (r.HW.MemBW * r.Eff.Bandwidth)
 	t := math.Max(tc, tm)
+	if r.Shape == "additive" {
+		t = tc + tm
+	}
 	if r.TP > 1 {
 		msg := n * float64(r.Model.Hidden) * 2
 		t += 2 * float64(r.Model.Layers) * (2*(tp-1)/tp*msg/r.HW.LinkBW + r.HW.LinkLatency)
 	}
 	return t + load + r.Eff.StepOverhead + r.Eff.SeqOverhead*float64(b.Seqs)
+}
+
+func graphSize(n int) int {
+	switch {
+	case n <= 2:
+		return n
+	case n <= 4:
+		return 4
+	case n <= 512:
+		return (n + 7) / 8 * 8
+	}
+	return n
 }
 
 func (r *Replica) Scaled(gemm, attention, bandwidth float64) *Replica {
