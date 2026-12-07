@@ -71,6 +71,7 @@ type Config struct {
 	LongPrefill      int     `json:"long_prefill_token_threshold,omitempty"`
 	HostGBPerGPU     float64 `json:"host_gb_per_gpu"`
 	KVTokenOverride  int     `json:"kv_tokens,omitempty"`
+	Sched            string  `json:"sched,omitempty"`
 	Jitter           float64 `json:"-"`
 }
 
@@ -292,40 +293,47 @@ func (e *Engine) startStep() {
 	var b, bd perf.Batch
 	budget := e.Cfg.MaxBatchedTokens
 	preempted := false
-	for i := 0; i < len(e.running) && budget > 0; i++ {
-		r := e.running[i]
-		q := 1
-		decode := !r.Prefilling()
-		if !decode {
-			q = e.chunk(r.Remaining())
-			if q > budget {
-				q = budget
+	schedule := func(skipDecode bool) {
+		for i := 0; i < len(e.running) && budget > 0; i++ {
+			r := e.running[i]
+			q := 1
+			decode := !r.Prefilling()
+			if decode && skipDecode {
+				continue
 			}
-		}
-		need := e.pagesFor(r, q)
-		ok := true
-		for need > 0 && !e.kv.alloc(need) {
-			victim := e.running[len(e.running)-1]
-			e.preempt(victim)
-			preempted = true
-			if victim == r {
-				ok = false
+			if !decode {
+				q = e.chunk(r.Remaining())
+				if q > budget {
+					q = budget
+				}
+			}
+			need := e.pagesFor(r, q)
+			ok := true
+			for need > 0 && !e.kv.alloc(need) {
+				victim := e.running[len(e.running)-1]
+				e.preempt(victim)
+				preempted = true
+				if victim == r {
+					ok = false
+					break
+				}
+			}
+			if !ok {
 				break
 			}
+			if need > 0 {
+				r.pages += need
+			}
+			e.batch = append(e.batch, slot{r, q})
+			b.Add(q, r.KV, decode || q == r.Remaining())
+			if decode {
+				bd.Add(1, r.KV, true)
+			}
+			budget -= q
 		}
-		if !ok {
-			break
-		}
-		if need > 0 {
-			r.pages += need
-		}
-		e.batch = append(e.batch, slot{r, q})
-		b.Add(q, r.KV, decode || q == r.Remaining())
-		if decode {
-			bd.Add(1, r.KV, true)
-		}
-		budget -= q
 	}
+	noMix := e.Cfg.Sched == "no-mix" && e.prefillPending()
+	schedule(noMix)
 	if !preempted {
 		for len(e.waiting) > 0 && budget > 0 && len(e.running) < e.Cfg.MaxNumSeqs {
 			r := e.waiting[0]
@@ -381,6 +389,9 @@ func (e *Engine) startStep() {
 			budget -= q
 		}
 	}
+	if noMix && len(e.batch) == 0 {
+		schedule(false)
+	}
 	if len(e.batch) == 0 {
 		return
 	}
@@ -405,6 +416,15 @@ func (e *Engine) startStep() {
 	e.Stats.BusyTime += dt
 	e.Stats.PrefillBusy += pre
 	e.Stats.BatchTokensSum += int64(b.Tokens)
+}
+
+func (e *Engine) prefillPending() bool {
+	for _, r := range e.running {
+		if r.Prefilling() {
+			return true
+		}
+	}
+	return len(e.waiting) > 0 && len(e.running) < e.Cfg.MaxNumSeqs
 }
 
 func (e *Engine) preempt(r *Request) {

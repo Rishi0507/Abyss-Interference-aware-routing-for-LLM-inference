@@ -106,7 +106,7 @@ func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 		kvLat:    fs.Float64("kv-transfer-latency", 0, "KV transfer latency in seconds for disaggregated serving (0 = 0.001)"),
 		trBatch:  fs.Int("truth-max-batched-tokens", 0, "scheduler token budget of the real replicas, unknown to the router (0 = as modeled)"),
 		trSeqs:   fs.Int("truth-max-num-seqs", 0, "running sequence limit of the real replicas, unknown to the router (0 = as modeled)"),
-		trSched:  fs.String("truth-sched", "", "scheduler variant of the real replicas, unknown to the router (empty = as modeled)"),
+		trSched:  fs.String("truth-sched", "", "scheduler variant of the real replicas, unknown to the router: no-mix (empty = as modeled)"),
 		trKernel: fs.String("truth-kernel", "", "kernel shape of the real replicas, unknown to the router (empty = as modeled)"),
 	}
 }
@@ -212,14 +212,14 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	if *f.kvGBps > 0 || *f.kvLat > 0 {
 		p.Cluster.Transfer = &cluster.Transfer{GBps: *f.kvGBps, Latency: *f.kvLat}
 	}
-	if *f.trSched != "" {
+	if *f.trSched != "" && *f.trSched != "no-mix" {
 		return p, fmt.Errorf("unknown --truth-sched %q", *f.trSched)
 	}
 	if *f.trKernel != "" {
 		return p, fmt.Errorf("unknown --truth-kernel %q", *f.trKernel)
 	}
-	if *f.trBatch > 0 || *f.trSeqs > 0 {
-		p.Cluster.Truth = &cluster.TruthConfig{MaxBatchedTokens: *f.trBatch, MaxNumSeqs: *f.trSeqs}
+	if *f.trBatch > 0 || *f.trSeqs > 0 || *f.trSched != "" {
+		p.Cluster.Truth = &cluster.TruthConfig{MaxBatchedTokens: *f.trBatch, MaxNumSeqs: *f.trSeqs, Sched: *f.trSched}
 	}
 	if *f.tokScale > 0 && *f.tokScale != 1 {
 		p.Workload.TokenScale = *f.tokScale

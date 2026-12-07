@@ -63,6 +63,9 @@ func (t *TruthConfig) apply(ec engine.Config) engine.Config {
 	if t.MaxNumSeqs > 0 {
 		ec.MaxNumSeqs = t.MaxNumSeqs
 	}
+	if t.Sched != "" {
+		ec.Sched = t.Sched
+	}
 	return ec
 }
 
