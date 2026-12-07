@@ -103,7 +103,7 @@ func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 		maxSeqs:  fs.Int("max-num-seqs", 0, "override: scheduler limit on running sequences"),
 		maxLen:   fs.Int("max-model-len", 0, "override: longest prompt plus output a replica accepts"),
 		kvGBps:   fs.Float64("kv-transfer-gbps", 0, "KV transfer bandwidth per GPU in GB/s for disaggregated serving (0 = 50)"),
-		kvLat:    fs.Float64("kv-transfer-latency", 0, "KV transfer latency in seconds for disaggregated serving (0 = 0.001)"),
+		kvLat:    fs.Float64("kv-transfer-latency", -1, "KV transfer latency in seconds for disaggregated serving (negative = 0.001)"),
 		trBatch:  fs.Int("truth-max-batched-tokens", 0, "scheduler token budget of the real replicas, unknown to the router (0 = as modeled)"),
 		trSeqs:   fs.Int("truth-max-num-seqs", 0, "running sequence limit of the real replicas, unknown to the router (0 = as modeled)"),
 		trSched:  fs.String("truth-sched", "", "scheduler variant of the real replicas, unknown to the router: no-mix (empty = as modeled)"),
@@ -209,8 +209,12 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	if *f.maxLen > 0 {
 		p.Cluster.Engine.MaxModelLen = *f.maxLen
 	}
-	if *f.kvGBps > 0 || *f.kvLat > 0 {
-		p.Cluster.Transfer = &cluster.Transfer{GBps: *f.kvGBps, Latency: *f.kvLat}
+	if *f.kvGBps > 0 || *f.kvLat >= 0 {
+		p.Cluster.Transfer = &cluster.Transfer{GBps: *f.kvGBps}
+		if *f.kvLat >= 0 {
+			lat := *f.kvLat
+			p.Cluster.Transfer.Latency = &lat
+		}
 	}
 	if *f.trSched != "" && *f.trSched != "no-mix" {
 		return p, fmt.Errorf("unknown --truth-sched %q", *f.trSched)
