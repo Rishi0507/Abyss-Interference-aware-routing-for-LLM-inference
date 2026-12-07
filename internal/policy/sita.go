@@ -38,15 +38,8 @@ func (p *sita) ensure(f *Fleet) {
 		return
 	}
 	n := len(f.Backends)
-	p.ppt = make([]float64, n)
+	p.ppt = prefillTimes(f)
 	p.pool = make([]bool, n)
-	for i, b := range f.Backends {
-		p.ppt[i] = 1
-		if b.Rep != nil {
-			chunk := max(b.EngineCfg.MaxBatchedTokens, 1)
-			p.ppt[i] = b.Rep.PrefillTime(8192, 4096, chunk) / 8192
-		}
-	}
 	k := p.long
 	if k < 0 {
 		k = max(1, int(math.Round(float64(n)/4)))
@@ -54,19 +47,54 @@ func (p *sita) ensure(f *Fleet) {
 	if p.cutoff <= 0 || k <= 0 || k >= n {
 		return
 	}
+	p.pool = slowestPrefill(p.ppt, k)
+}
+
+func prefillTimes(f *Fleet) []float64 {
+	ppt := make([]float64, len(f.Backends))
+	for i, b := range f.Backends {
+		ppt[i] = 1
+		if b.Rep != nil {
+			chunk := max(b.EngineCfg.MaxBatchedTokens, 1)
+			ppt[i] = b.Rep.PrefillTime(8192, 4096, chunk) / 8192
+		}
+	}
+	return ppt
+}
+
+func slowestPrefill(ppt []float64, k int) []bool {
+	n := len(ppt)
 	idx := make([]int, n)
 	for i := range idx {
 		idx[i] = i
 	}
 	sort.SliceStable(idx, func(a, b int) bool {
-		if p.ppt[idx[a]] != p.ppt[idx[b]] {
-			return p.ppt[idx[a]] > p.ppt[idx[b]]
+		if ppt[idx[a]] != ppt[idx[b]] {
+			return ppt[idx[a]] > ppt[idx[b]]
 		}
 		return idx[a] > idx[b]
 	})
+	pool := make([]bool, n)
 	for _, i := range idx[:k] {
-		p.pool[i] = true
+		pool[i] = true
 	}
+	return pool
+}
+
+func prefillWork(b *Backend, r *Request, bt int) float64 {
+	tokens := 0.0
+	for _, x := range b.Inflight {
+		if x.FirstAt < 0 {
+			tokens += float64(x.Input)
+		} else {
+			tokens += 64
+		}
+	}
+	hit := 0
+	if b.Match != nil && len(r.Hashes) > 0 {
+		hit = b.Match(r.Hashes)
+	}
+	return tokens + float64(max(r.Input-hit*bt, 1))
 }
 
 func (p *sita) Route(f *Fleet, r *Request) Decision {
@@ -79,20 +107,7 @@ func (p *sita) Route(f *Fleet, r *Request) Decision {
 			if !b.Healthy || pass == 0 && p.cutoff > 0 && p.pool[i] != long {
 				continue
 			}
-			tokens := 0.0
-			for _, x := range b.Inflight {
-				if x.FirstAt < 0 {
-					tokens += float64(x.Input)
-				} else {
-					tokens += 64
-				}
-			}
-			hit := 0
-			if b.Match != nil && len(r.Hashes) > 0 {
-				hit = b.Match(r.Hashes)
-			}
-			tokens += float64(max(r.Input-hit*bt, 1))
-			if w := tokens * p.ppt[i]; w < bestW {
+			if w := prefillWork(b, r, bt) * p.ppt[i]; w < bestW {
 				best, bestW = i, w
 			}
 		}

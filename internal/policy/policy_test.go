@@ -280,3 +280,91 @@ func TestTwinsStartAtTheFirstDecisionTime(t *testing.T) {
 		t.Fatalf("predicted TTFT %.4f for a request arriving 7.5 s after start", r.PredTTFT)
 	}
 }
+
+func TestDisaggPrefillPoolIsTheFastestReplicas(t *testing.T) {
+	h100, err := perf.NewReplica(perf.Deployment{ModelKey: "llama-3.1-8b", HardwareKey: "h100", TP: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a100, err := perf.NewReplica(perf.Deployment{ModelKey: "llama-3.1-8b", HardwareKey: "a100", TP: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := fleet(t, 4)
+	f.Backends[0].Rep, f.Backends[2].Rep = a100, a100
+	f.Backends[1].Rep, f.Backends[3].Rep = h100, h100
+	p, err := New("disagg:2", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := p.(Disaggregated)
+	for i, want := range []bool{false, true, false, true} {
+		if got := d.Prefill(f, i); got != want {
+			t.Fatalf("replica %d prefill = %v, want %v", i, got, want)
+		}
+	}
+	dispatchTo(p, f, request(1, 0, 4000, nil), 1)
+	if dec := p.Route(f, request(2, 0, 2000, nil)); dec.Action != Dispatch || dec.Backend != 3 {
+		t.Fatalf("prompt got %v on %d, want the idle prefill replica 3", dec.Action, dec.Backend)
+	}
+
+	q, _ := New("disagg", 1)
+	g := fleet(t, 4)
+	for i, want := range []bool{true, true, false, false} {
+		if got := q.(Disaggregated).Prefill(g, i); got != want {
+			t.Fatalf("equal fleet: replica %d prefill = %v, want %v", i, got, want)
+		}
+	}
+}
+
+func TestDisaggRouteDecodeSkipsFullReplicas(t *testing.T) {
+	p, _ := New("disagg:2", 1)
+	d := p.(Disaggregated)
+	f := fleet(t, 4)
+	free := []int{0, 0, 1 << 20, 1 << 20}
+	for i, b := range f.Backends {
+		i := i
+		b.FreeKV = func() int { return free[i] }
+	}
+	f.Backends[2].Inflight = append(f.Backends[2].Inflight, &Request{Input: 3000, Generated: 10})
+	r := request(1, 0, 1000, nil)
+	if b, ok := d.RouteDecode(f, r); !ok || b != 3 {
+		t.Fatalf("decode went to %d (%v), want the emptier replica 3", b, ok)
+	}
+	free[3] = 1000
+	if b, ok := d.RouteDecode(f, r); !ok || b != 2 {
+		t.Fatalf("decode went to %d (%v), want 2 when 3 lacks KV for input + 1", b, ok)
+	}
+	f.Backends[2].EngineCfg.MaxNumSeqs = 1
+	if b, ok := d.RouteDecode(f, r); ok {
+		t.Fatalf("decode went to %d with every decode replica full", b)
+	}
+}
+
+func TestDisaggRouteDecodeNeedsFreeKV(t *testing.T) {
+	p, _ := New("disagg:2", 1)
+	if b, ok := p.(Disaggregated).RouteDecode(fleet(t, 4), request(1, 0, 100, nil)); ok {
+		t.Fatalf("decode went to %d without FreeKV", b)
+	}
+}
+
+func TestDisaggRejectsBadPoolSizes(t *testing.T) {
+	if _, err := New("disagg:0", 1); err == nil {
+		t.Fatal("disagg:0 should fail")
+	}
+	p, err := New("disagg:4", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := fleet(t, 4)
+	if d := p.Route(f, request(1, 0, 100, nil)); d.Action != Reject || d.Reason == "" {
+		t.Fatalf("disagg:4 on 4 replicas got %v with reason %q", d.Action, d.Reason)
+	}
+	if _, ok := p.(Disaggregated).RouteDecode(f, request(2, 0, 100, nil)); ok {
+		t.Fatal("disagg:4 on 4 replicas should not route a decode")
+	}
+	q, _ := New("disagg", 1)
+	if d := q.Route(fleet(t, 1), request(3, 0, 100, nil)); d.Action != Reject {
+		t.Fatalf("disagg on one replica got %v", d.Action)
+	}
+}
