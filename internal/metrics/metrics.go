@@ -24,6 +24,10 @@ type Record struct {
 	TPOTMin   int     `json:"tpot_min_tokens,omitempty"`
 	PredTTFT  float64 `json:"pred_ttft"`
 	PredTPOT  float64 `json:"pred_tpot"`
+
+	PrefillAt  float64 `json:"prefill_at,omitempty"`
+	Transfer   float64 `json:"kv_transfer_s,omitempty"`
+	DecodeWait float64 `json:"decode_wait_s,omitempty"`
 }
 
 func (r *Record) TTFT() float64 { return r.FirstAt - r.Arrival }
@@ -117,6 +121,27 @@ type Summary struct {
 	Replicas         []ReplicaStat  `json:"replicas"`
 	ClassAttainment  []float64      `json:"class_attainment,omitempty"`
 	LengthAttainment []LengthBucket `json:"length_attainment"`
+	Stages           *StageSplit    `json:"ttft_split,omitempty"`
+}
+
+type StageSplit struct {
+	Prefill    Dist `json:"prefill"`
+	Transfer   Dist `json:"kv_transfer"`
+	DecodeWait Dist `json:"decode_wait"`
+}
+
+func Split(recs []Record) *StageSplit {
+	var pre, tr, wait []float64
+	for i := range recs {
+		r := &recs[i]
+		if !r.Completed() {
+			continue
+		}
+		pre = append(pre, r.PrefillAt-r.Arrival)
+		tr = append(tr, r.Transfer)
+		wait = append(wait, r.DecodeWait)
+	}
+	return &StageSplit{Prefill: NewDist(pre), Transfer: NewDist(tr), DecodeWait: NewDist(wait)}
 }
 
 type LengthBucket struct {

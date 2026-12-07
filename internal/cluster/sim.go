@@ -75,8 +75,8 @@ type Timeout struct {
 }
 
 type Transfer struct {
-	GBps    float64 `json:"gbps,omitempty"`
-	Latency float64 `json:"latency_s,omitempty"`
+	GBps    float64  `json:"gbps,omitempty"`
+	Latency *float64 `json:"latency_s,omitempty"`
 }
 
 func (t *Transfer) Time(rep *perf.Replica, tokens int) float64 {
@@ -84,8 +84,8 @@ func (t *Transfer) Time(rep *perf.Replica, tokens int) float64 {
 	if t != nil && t.GBps > 0 {
 		gbps = t.GBps
 	}
-	if t != nil && t.Latency > 0 {
-		lat = t.Latency
+	if t != nil && t.Latency != nil {
+		lat = *t.Latency
 	}
 	return float64(tokens)*rep.KVBytesPerTokenGPU()/(gbps*1e9) + lat
 }
@@ -142,7 +142,24 @@ type sim struct {
 	decide   []float64
 	bucket   float64
 	t0       float64
+
+	dis       policy.Disaggregated
+	stages    []stage
+	transfers transferHeap
+	seq       int64
+	decodeQ   []*policy.Request
+	redo      bool
 }
+
+type stage uint8
+
+const (
+	stageNone stage = iota
+	stagePrefill
+	stageTransfer
+	stageQueued
+	stageDecode
+)
 
 func Build(cfg Config, blockTokens int) ([]*perf.Replica, []engine.Config, error) {
 	var reps []*perf.Replica
@@ -189,6 +206,7 @@ func Run(cfg Config, w *workload.Workload, pol policy.Policy, opt Options) (*Res
 		return nil, err
 	}
 	s := &sim{cfg: cfg, w: w, pol: pol, opt: opt, fleet: &policy.Fleet{BlockTokens: w.BlockTokens}}
+	s.dis, _ = pol.(policy.Disaggregated)
 	if len(w.Items) == 0 {
 		return nil, fmt.Errorf("empty workload")
 	}
@@ -233,12 +251,28 @@ func Run(cfg Config, w *workload.Workload, pol policy.Policy, opt Options) (*Res
 			eng := e
 			b.Match = func(h []uint64) int { return eng.MatchBlocks(h) }
 		}
+		if s.dis != nil {
+			eng := e
+			b.FreeKV = func() int { return eng.CapacityTokens() - eng.UsedTokens() + eng.CachedTokens() }
+		}
 		rep := &replica{eng: e, backend: b, busy: make([]float64, opt.Buckets+2), prefill: make([]float64, opt.Buckets+2), decode: make([]float64, opt.Buckets+2)}
 		e.Listener = &listener{s: s, rep: rep}
 		s.reps = append(s.reps, rep)
 		s.fleet.Backends = append(s.fleet.Backends, b)
 		costPerHour += rp.PricePerHour()
 		names = append(names, rp.Label)
+	}
+	if s.dis != nil {
+		np := 0
+		for i := range s.reps {
+			if s.dis.Prefill(s.fleet, i) {
+				np++
+			}
+		}
+		if np == 0 || np == len(s.reps) {
+			return nil, fmt.Errorf("%s: needs at least one prefill and one decode replica, the fleet has %d replicas and %d prefill", pol.Name(), len(s.reps), np)
+		}
+		s.stages = make([]stage, len(w.Items))
 	}
 	s.reqs = make([]policy.Request, len(w.Items))
 	s.recs = make([]metrics.Record, len(w.Items))
@@ -247,6 +281,9 @@ func Run(cfg Config, w *workload.Workload, pol policy.Policy, opt Options) (*Res
 	dur := math.Max(span, 1)
 	res := &Result{Fleet: names}
 	res.Summary = metrics.Summarize(pol.Name(), s.recs, dur, costPerHour, s.decide, len(w.Classes))
+	if s.dis != nil {
+		res.Summary.Stages = metrics.Split(s.recs)
+	}
 	for _, r := range s.reps {
 		st := r.eng.Stats
 		rs := metrics.ReplicaStat{Name: r.eng.Rep.Label, Busy: st.BusyTime / dur, Preemptions: st.Preemptions, Evictions: r.eng.Evictions(), Prefill: st.PrefillTokens, Decode: st.DecodeTokens}
@@ -298,7 +335,11 @@ func (s *sim) loop() {
 		if len(s.timeouts) > 0 {
 			tT = s.timeouts[0].at
 		}
-		t := math.Min(math.Min(tA, tT), math.Min(tE, tR))
+		tX := math.Inf(1)
+		if len(s.transfers) > 0 {
+			tX = s.transfers[0].at
+		}
+		t := math.Min(math.Min(tA, tT), math.Min(math.Min(tE, tX), tR))
 		if math.IsInf(t, 1) || t > end {
 			break
 		}
@@ -320,6 +361,12 @@ func (s *sim) loop() {
 				}
 			}
 			s.observe(r, t)
+			if s.redo {
+				s.redo = false
+				s.drainDecode()
+			}
+		case tX == t:
+			s.transferDone(t)
 		case tA == t:
 			s.arrive(next, t)
 			next++
@@ -363,6 +410,22 @@ func (s *sim) expire(t float64) {
 	rec.TimedOut = true
 	pr.Done = true
 	pr.DoneAt = t
+	if s.dis != nil {
+		switch s.stages[d.id] {
+		case stageTransfer:
+			s.pol.Finished(s.fleet, pr)
+			return
+		case stageQueued:
+			for i, x := range s.decodeQ {
+				if x == pr {
+					s.decodeQ = append(s.decodeQ[:i], s.decodeQ[i+1:]...)
+					break
+				}
+			}
+			s.pol.Finished(s.fleet, pr)
+			return
+		}
+	}
 	if pr.Dispatched < 0 {
 		for i, x := range s.deferred {
 			if x == pr {
@@ -430,11 +493,15 @@ func (s *sim) arrive(i int, t float64) {
 	rec := &s.recs[i]
 	*rec = metrics.Record{ID: it.ID, Class: it.Class, Input: it.Input, Output: it.Output, Arrival: t, Dispatch: -1, FirstAt: -1, FinishAt: -1, Replica: -1, TTFTSLO: pr.TTFTSLO, TPOTSLO: pr.TPOTSLO, TPOTMin: s.cfg.SLO.TPOTMinTokens}
 	fits := false
-	for _, r := range s.reps {
-		probe := engine.Request{Target: it.Input, OutputLen: it.Output}
-		if r.eng.Fits(&probe) {
-			fits = true
-			break
+	if s.dis != nil {
+		fits = s.fitsBothStages(it.Input, it.Output)
+	} else {
+		for _, r := range s.reps {
+			probe := engine.Request{Target: it.Input, OutputLen: it.Output}
+			if r.eng.Fits(&probe) {
+				fits = true
+				break
+			}
 		}
 	}
 	if !fits {
@@ -526,7 +593,12 @@ func (s *sim) dispatch(pr *policy.Request, b int) {
 	rec.Replica = b
 	rec.PredTTFT = pr.PredTTFT
 	rec.PredTPOT = pr.PredTPOT
-	er := engine.NewRequest(it.ID, pr.Arrival, it.Input, it.Output, it.Hashes)
+	out := it.Output
+	if s.dis != nil && s.dis.Prefill(s.fleet, b) {
+		out = 1
+		s.stages[pr.ID] = stagePrefill
+	}
+	er := engine.NewRequest(it.ID, pr.Arrival, it.Input, out, it.Hashes)
 	er.Ref = pr
 	pr.Ext = er
 	s.pol.Dispatched(s.fleet, pr)
@@ -540,6 +612,10 @@ type listener struct {
 
 func (l *listener) OnFirstToken(er *engine.Request, t float64) {
 	pr := er.Ref.(*policy.Request)
+	if l.s.dis != nil && l.s.stages[pr.ID] == stagePrefill {
+		l.s.recs[pr.ID].Hit = er.Hit
+		return
+	}
 	pr.FirstAt = t
 	pr.LastAt = t
 	pr.Generated = er.Generated
@@ -552,6 +628,15 @@ func (l *listener) OnFirstToken(er *engine.Request, t float64) {
 
 func (l *listener) OnFinish(er *engine.Request, t float64) {
 	pr := er.Ref.(*policy.Request)
+	if l.s.dis != nil {
+		switch l.s.stages[pr.ID] {
+		case stagePrefill:
+			l.s.prefillDone(l.rep, pr, t)
+			return
+		case stageDecode:
+			l.s.redo = true
+		}
+	}
 	pr.Done = true
 	pr.DoneAt = t
 	pr.Generated = er.Generated
@@ -562,6 +647,111 @@ func (l *listener) OnFinish(er *engine.Request, t float64) {
 	l.rep.backend.Remove(pr)
 	l.s.pol.Finished(l.s.fleet, pr)
 	l.s.kick()
+}
+
+type transfer struct {
+	at  float64
+	seq int64
+	id  int64
+}
+
+type transferHeap []transfer
+
+func (h transferHeap) Len() int { return len(h) }
+func (h transferHeap) Less(i, j int) bool {
+	if h[i].at != h[j].at {
+		return h[i].at < h[j].at
+	}
+	return h[i].seq < h[j].seq
+}
+func (h transferHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *transferHeap) Push(x any)   { *h = append(*h, x.(transfer)) }
+func (h *transferHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
+
+func (s *sim) fitsBothStages(input, output int) bool {
+	pre, dec := false, false
+	for i, r := range s.reps {
+		probe := engine.Request{Target: input, OutputLen: output}
+		if s.dis.Prefill(s.fleet, i) {
+			probe.OutputLen = 1
+			pre = pre || r.eng.Fits(&probe)
+		} else {
+			dec = dec || r.eng.Fits(&probe)
+		}
+	}
+	return pre && dec
+}
+
+func (s *sim) prefillDone(r *replica, pr *policy.Request, t float64) {
+	r.backend.Remove(pr)
+	s.recs[pr.ID].PrefillAt = t
+	s.stages[pr.ID] = stageTransfer
+	s.seq++
+	heap.Push(&s.transfers, transfer{at: t + s.cfg.Transfer.Time(r.backend.Rep, pr.Input), seq: s.seq, id: pr.ID})
+}
+
+func (s *sim) transferDone(t float64) {
+	x := heap.Pop(&s.transfers).(transfer)
+	pr := &s.reqs[x.id]
+	if pr.Done {
+		return
+	}
+	rec := &s.recs[x.id]
+	rec.Transfer = t - rec.PrefillAt
+	if s.w.Items[x.id].Output <= 1 {
+		s.stages[x.id] = stageDecode
+		pr.FirstAt, pr.LastAt, pr.Generated = t, t, 1
+		pr.Done, pr.DoneAt = true, t
+		rec.FirstAt, rec.FinishAt = t, t
+		s.pol.FirstToken(s.fleet, pr)
+		s.pol.Finished(s.fleet, pr)
+		return
+	}
+	if !s.place(pr, t) {
+		s.stages[x.id] = stageQueued
+		s.decodeQ = append(s.decodeQ, pr)
+	}
+}
+
+func (s *sim) drainDecode() {
+	for len(s.decodeQ) > 0 && s.place(s.decodeQ[0], s.fleet.Now) {
+		s.decodeQ = s.decodeQ[1:]
+	}
+}
+
+func (s *sim) place(pr *policy.Request, t float64) bool {
+	b, ok := s.dis.RouteDecode(s.fleet, pr)
+	if !ok || b < 0 || b >= len(s.reps) {
+		return false
+	}
+	r := s.reps[b]
+	if !r.eng.CanAccept(pr.Input + 1) {
+		return false
+	}
+	it := &s.w.Items[pr.ID]
+	er := engine.NewRequest(it.ID, pr.Arrival, it.Input, it.Output, nil)
+	er.Ref = pr
+	pr.Ext = er
+	pr.Backend = b
+	r.eng.ForceDecoding(er, 1)
+	if !r.eng.Busy() {
+		r.eng.AdvanceTo(t)
+	}
+	r.backend.Inflight = append(r.backend.Inflight, pr)
+	s.stages[pr.ID] = stageDecode
+	pr.FirstAt, pr.LastAt, pr.Generated = t, t, 1
+	rec := &s.recs[pr.ID]
+	rec.FirstAt = t
+	rec.Replica = b
+	rec.DecodeWait = math.Max(0, t-rec.PrefillAt-rec.Transfer)
+	s.pol.FirstToken(s.fleet, pr)
+	s.kick()
+	return true
 }
 
 func (s *sim) timeline() []Bucket {
