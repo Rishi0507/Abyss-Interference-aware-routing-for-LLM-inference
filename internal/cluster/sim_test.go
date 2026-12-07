@@ -79,12 +79,14 @@ func TestParallelPricingMatchesSerial(t *testing.T) {
 
 type cfgSpy struct {
 	policy.Policy
-	seen []engine.Config
+	seen   []engine.Config
+	shapes []string
 }
 
 func (s *cfgSpy) Route(f *policy.Fleet, r *policy.Request) policy.Decision {
 	for _, b := range f.Backends {
 		s.seen = append(s.seen, b.EngineCfg)
+		s.shapes = append(s.shapes, b.Rep.Shape)
 	}
 	return s.Policy.Route(f, r)
 }
@@ -124,6 +126,15 @@ func TestTruthOverridesOnlyGroundTruth(t *testing.T) {
 	}
 	if a.Summary.TTFT.Mean == b.Summary.TTFT.Mean {
 		t.Fatalf("ground-truth overrides had no effect")
+	}
+	c, spy := run(&TruthConfig{Kernel: "additive"})
+	for _, s := range spy.shapes {
+		if s != "" {
+			t.Fatalf("router saw the ground-truth kernel shape %q", s)
+		}
+	}
+	if a.Summary.TTFT.Mean == c.Summary.TTFT.Mean {
+		t.Fatalf("ground-truth kernel shape had no effect")
 	}
 }
 

@@ -61,3 +61,41 @@ func TestModelThatDoesNotFitIsRejected(t *testing.T) {
 		t.Fatal("70B on a single L40S should not fit")
 	}
 }
+
+func TestKernelShapes(t *testing.T) {
+	r, err := NewReplica(Deployment{ModelKey: "llama-3.1-8b", HardwareKey: "h100", TP: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add, pad := *r, *r
+	add.Shape, pad.Shape = "additive", "graph-pad"
+	decode := func(seqs int) Batch {
+		var b Batch
+		for i := 0; i < seqs; i++ {
+			b.Add(1, 2048, true)
+		}
+		return b
+	}
+	mixed := decode(9)
+	mixed.Add(512, 0, false)
+	for _, b := range []Batch{decode(1), decode(9), decode(64), mixed, decode(600)} {
+		if add.StepTime(b) <= r.StepTime(b) {
+			t.Fatalf("additive is not slower than the roofline for %+v", b)
+		}
+	}
+	nine, padded := decode(9), decode(9)
+	padded.Tokens = 16
+	if got, want := pad.StepTime(nine), r.StepTime(padded); got != want || got <= r.StepTime(nine) {
+		t.Fatalf("graph-pad 9 decodes = %v, want the 16-token time %v", got, want)
+	}
+	for _, b := range []Batch{decode(1), decode(16), decode(600), mixed} {
+		if pad.StepTime(b) != r.StepTime(b) {
+			t.Fatalf("graph-pad changed a batch it should not pad: %+v", b)
+		}
+	}
+	for n, want := range map[int]int{1: 1, 2: 2, 3: 4, 4: 4, 5: 8, 9: 16, 16: 16, 505: 512, 512: 512, 513: 513} {
+		if got := graphSize(n); got != want {
+			t.Fatalf("graphSize(%d) = %d, want %d", n, got, want)
+		}
+	}
+}

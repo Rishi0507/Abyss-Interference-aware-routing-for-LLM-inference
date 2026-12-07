@@ -207,6 +207,11 @@ func Run(cfg Config, w *workload.Workload, pol policy.Policy, opt Options) (*Res
 		if n := cfg.Noise; n.GEMM > 0 || n.Attention > 0 || n.Bandwidth > 0 {
 			truth = rp.Scaled(n.GEMM, n.Attention, n.Bandwidth)
 		}
+		if cfg.Truth != nil && cfg.Truth.Kernel != "" {
+			c := *truth
+			c.Shape = cfg.Truth.Kernel
+			truth = &c
+		}
 		e := engine.New(cfg.Truth.apply(ecfgs[i]), truth)
 		bias := 1.0
 		if cfg.Noise.BiasMean > 0 {
