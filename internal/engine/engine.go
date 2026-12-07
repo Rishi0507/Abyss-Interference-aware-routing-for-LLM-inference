@@ -233,6 +233,11 @@ func (e *Engine) Fits(r *Request) bool {
 	return need <= e.Cfg.MaxModelLen && need <= e.CapacityTokens()
 }
 
+func (e *Engine) CanAccept(tokens int) bool {
+	pages := (tokens + e.Cfg.PageTokens - 1) / e.Cfg.PageTokens
+	return len(e.running) < e.Cfg.MaxNumSeqs && pages <= e.kv.freePages()+e.kv.cachedPages()
+}
+
 func (e *Engine) Add(r *Request, now float64) {
 	e.now = math.Max(e.now, now)
 	r.State = Queued

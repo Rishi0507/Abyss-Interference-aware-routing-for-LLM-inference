@@ -183,7 +183,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | P0.2 | Publish this plan and invite Vidhi | Rishi | none | P0.1 | `main` | Done | |
 | P0.3 | Environment setup and golden baseline | Vidhi | none | P0.2 | none | Done | |
 | A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | Merged | #28 |
-| A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | Ready | |
+| A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | In review | |
 | A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Blocked | |
 | A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Blocked | |
 | B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Merged | #29 |
@@ -326,7 +326,7 @@ arrival ──> Route() picks a prefill replica (prefill pool only)
 | AD4 | Default transfer bandwidth 50 GB/s per GPU, latency 1 ms, set by `--kv-transfer-gbps` and `--kv-transfer-latency` | 400 Gb/s per GPU matches a DGX H100 node (one 400 Gb/s ConnectX-7 per GPU). The 1 ms latency is an assumption and the docs must call it one | A single hard-coded value with no sweep |
 | AD5 | Sweep bandwidth at 12.5, 50 and 450 GB/s on `conversation-70b` | 12.5 GB/s covers a 100 Gb/s network; 450 GB/s covers NVLink inside one node, which is also an upper bound for overlapped transfer | Reporting one bandwidth only |
 | AD6 | Client TTFT is the time the decode replica receives the KV, so it includes the transfer | In vLLM P/D and llm-d the client streams from the decode server, so the first token reaches the client after the transfer | Recording TTFT at prefill completion, which flatters the baseline |
-| AD7 | The `P` replicas with the fastest prefill form the prefill pool, using the same per-token prefill time ordering as `sita` | Matches `sita` on heterogeneous fleets, so the two pool baselines differ only in what the pools do | Random or index-based assignment |
+| AD7 | The `P` replicas with the fastest prefill form the prefill pool, using `sita`'s per-token prefill time (`ppt`). `sita` puts its long pool on the slowest replicas, so the prefill pool is every replica outside the `n - P` slowest, with ties going to the lower index | Reuses `sita`'s measure and sort without changing `sita`, so the two pool baselines differ only in what the pools do | Random or index-based assignment |
 | AD8 | Prefill routing: least outstanding prefill work with prefix-hit credit, the same estimator as `sita`. Decode routing: among decode replicas that can accept the request now, the one with the fewest KV tokens in use | Simple, strong and explainable. The prefix credit keeps cache reuse on prefill replicas | Adding a separate tuned cache-affinity weight, which adds parameters the tuning grid would have to cover |
 | AD9 | "Can accept" means free KV pages for `input + 1` tokens and `running < MaxNumSeqs`. Requests that fit nowhere wait in a FIFO queue in the simulator and retry on every decode finish | `ForceDecoding` skips the waiting queue and silently skips page allocation when memory is full, so the simulator must check first | Calling `ForceDecoding` unconditionally, which would undercount memory |
 | AD10 | The full prompt moves to the decode replica, with no prefix reuse on the decode side | Matches vLLM P/D today and keeps the model simple | Mooncake-style partial transfer |
@@ -362,7 +362,7 @@ arrival ──> Route() picks a prefill replica (prefill pool only)
    }
    ```
 
-2. In `sita.go`, extract the pool ordering in `ensure` into `fastestPrefill(f *Fleet, k int) []bool` and call it from `sita`. The golden check proves `sita` didn't change.
+2. In `sita.go`, extract the per-token prefill time into `prefillTimes(f *Fleet) []float64` and the pool ordering in `ensure` into `slowestPrefill(ppt []float64, k int) []bool`, and call both from `sita`. `disagg` takes the complement of the `n - P` slowest. The golden check proves `sita` didn't change.
 3. In `engine.go`, add `func (e *Engine) CanAccept(tokens int) bool` implementing the check from AD9.
 4. In `disagg.go`, register `disagg` (default `P = max(1, round(n/2))`) and `disagg:P`. `Route` implements AD8 inside the prefill pool. `RouteDecode` implements AD8 inside the decode pool and returns `false` when no replica can accept. Reject `P < 1` and, at first use, `P >= n` with a clear error.
 5. Add a label for `disagg` to the policy name map in `web/src/api.ts`.

@@ -220,6 +220,7 @@ export const policyLabel: Record<string, string> = {
   "abyss-oracle": "Abyss with known output lengths",
   "abyss-shed": "Abyss with admission control",
   "abyss-pool": "Abyss in size pools",
+  disagg: "Disaggregated prefill and decode",
 };
 
 export const policyOrder = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"];

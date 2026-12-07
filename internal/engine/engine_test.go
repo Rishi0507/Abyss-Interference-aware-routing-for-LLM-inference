@@ -153,3 +153,30 @@ func TestPreemptionUnderPressure(t *testing.T) {
 		t.Fatal("expected preemptions under memory pressure")
 	}
 }
+
+func TestCanAcceptRespectsPagesAndSeqs(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BlockTokens = 64
+	cfg.KVTokenOverride = 4096
+	e := New(cfg, replica(t, "llama-3.1-8b", "h100", 1))
+	if !e.CanAccept(4096) || e.CanAccept(4097) {
+		t.Fatal("empty engine should accept exactly its capacity")
+	}
+	e.Add(NewRequest(1, 0, 2048, 1, chain(0, 32, 1)), 0)
+	if !e.CanAccept(2048) || e.CanAccept(2049) {
+		t.Fatal("a running prompt should hold its pages")
+	}
+	drain(e)
+	if e.CachedTokens() == 0 {
+		t.Fatal("finished prompt should leave cached blocks")
+	}
+	if !e.CanAccept(4096) {
+		t.Fatal("cached blocks are evictable and should count as free")
+	}
+	cfg.MaxNumSeqs = 1
+	f := New(cfg, replica(t, "llama-3.1-8b", "h100", 1))
+	f.Add(NewRequest(2, 0, 64, 100, nil), 0)
+	if f.CanAccept(16) {
+		t.Fatal("engine at MaxNumSeqs should not accept")
+	}
+}

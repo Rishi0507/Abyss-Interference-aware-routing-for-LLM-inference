@@ -60,6 +60,7 @@ type Backend struct {
 	Inflight  []*Request
 	Gauges    Gauges
 	Match     func(hashes []uint64) int
+	FreeKV    func() int
 	Healthy   bool
 }
 
@@ -130,6 +131,11 @@ type Policy interface {
 	Dispatched(f *Fleet, r *Request)
 	FirstToken(f *Fleet, r *Request)
 	Finished(f *Fleet, r *Request)
+}
+
+type Disaggregated interface {
+	Prefill(f *Fleet, i int) bool
+	RouteDecode(f *Fleet, r *Request) (int, bool)
 }
 
 type hooks struct{}
