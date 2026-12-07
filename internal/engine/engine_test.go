@@ -180,3 +180,77 @@ func TestCanAcceptRespectsPagesAndSeqs(t *testing.T) {
 		t.Fatal("engine at MaxNumSeqs should not accept")
 	}
 }
+
+func mixedSteps(e *Engine, last int, arrive func(step int)) int {
+	mixed := 0
+	for step := 0; step <= last || e.Busy(); step++ {
+		arrive(step)
+		if !e.Busy() {
+			continue
+		}
+		pre, dec := false, false
+		for _, s := range e.batch {
+			if s.r.Prefilling() {
+				pre = true
+			} else {
+				dec = true
+			}
+		}
+		if pre && dec {
+			mixed++
+		}
+		e.Step()
+	}
+	return mixed
+}
+
+func TestNoMixKeepsPrefillAndDecodeApart(t *testing.T) {
+	for _, sched := range []string{"", "no-mix"} {
+		cfg := DefaultConfig()
+		cfg.BlockTokens = 64
+		cfg.Sched = sched
+		e := New(cfg, replica(t, "llama-3.1-8b", "h100", 1))
+		s := &sink{}
+		e.Listener = s
+		mixed := mixedSteps(e, 105, func(step int) {
+			if step%15 == 0 && step <= 105 {
+				e.Add(NewRequest(int64(step), e.Now(), 3000, 100, nil), e.Now())
+			}
+		})
+		if s.done != 8 {
+			t.Fatalf("sched %q: done %d of 8", sched, s.done)
+		}
+		if sched == "" && mixed == 0 {
+			t.Fatal("default scheduler never mixed a prompt with running decodes")
+		}
+		if sched == "no-mix" && mixed > 0 {
+			t.Fatalf("no-mix ran %d steps with both prefill and decode", mixed)
+		}
+	}
+}
+
+func TestNoMixFinishesUnderMemoryPressure(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BlockTokens = 64
+	cfg.KVTokenOverride = 16 * 400
+	cfg.Sched = "no-mix"
+	e := New(cfg, replica(t, "llama-3.1-8b", "h100", 1))
+	s := &sink{}
+	e.Listener = s
+	mixed := mixedSteps(e, 0, func(step int) {
+		if step == 0 {
+			for i := 0; i < 12; i++ {
+				e.Add(NewRequest(int64(i), 0, 300, 400, chain(0, 4, uint64(i))), 0)
+			}
+		}
+	})
+	if s.done != 12 {
+		t.Fatalf("done %d of 12", s.done)
+	}
+	if e.Stats.Preemptions == 0 {
+		t.Fatal("expected preemptions under memory pressure")
+	}
+	if mixed > 0 {
+		t.Fatalf("no-mix ran %d steps with both prefill and decode", mixed)
+	}
+}

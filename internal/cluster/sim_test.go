@@ -95,8 +95,8 @@ func TestTruthOverridesOnlyGroundTruth(t *testing.T) {
 	if got := none.apply(base); got != base {
 		t.Fatalf("nil overrides changed the config: %+v", got)
 	}
-	tr := &TruthConfig{MaxBatchedTokens: 2048, MaxNumSeqs: 128}
-	if got := tr.apply(base); got.MaxBatchedTokens != 2048 || got.MaxNumSeqs != 128 {
+	tr := &TruthConfig{MaxBatchedTokens: 2048, MaxNumSeqs: 128, Sched: "no-mix"}
+	if got := tr.apply(base); got.MaxBatchedTokens != 2048 || got.MaxNumSeqs != 128 || got.Sched != "no-mix" {
 		t.Fatalf("overrides not applied: %+v", got)
 	}
 
