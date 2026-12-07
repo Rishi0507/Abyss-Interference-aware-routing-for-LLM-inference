@@ -1,9 +1,11 @@
 package cluster
 
 import (
+	"math"
 	"testing"
 
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/engine"
+	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/perf"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/policy"
 	"github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/workload"
 )
@@ -72,5 +74,28 @@ func TestParallelPricingMatchesSerial(t *testing.T) {
 	}
 	if a, b := run(false), run(true); a != b {
 		t.Fatalf("parallel pricing changed results: %v vs %v", a, b)
+	}
+}
+
+func TestTransferTime(t *testing.T) {
+	rep, err := perf.NewReplica(perf.Deployment{ModelKey: "llama-3.1-70b", HardwareKey: "h100", TP: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.KVBytesPerTokenGPU(); got != 81920 {
+		t.Fatalf("KV bytes per token per GPU = %v, want 81920", got)
+	}
+	want := 100000*81920/50e9 + 0.001
+	var none *Transfer
+	for _, tr := range []*Transfer{{GBps: 50}, {}, none} {
+		if got := tr.Time(rep, 100000); math.Abs(got-want) > 1e-12 {
+			t.Fatalf("Time(%+v, 100000) = %v, want %v", tr, got, want)
+		}
+	}
+	if got := (&Transfer{GBps: 50, Latency: 0.004}).Time(rep, 0); got != 0.004 {
+		t.Fatalf("Time with zero tokens = %v, want 0.004", got)
+	}
+	if got := none.Time(rep, 0); got != 0.001 {
+		t.Fatalf("default Time with zero tokens = %v, want 0.001", got)
 	}
 }

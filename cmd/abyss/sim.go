@@ -52,6 +52,8 @@ type fleetFlags struct {
 	kvTokens *int
 	maxSeqs  *int
 	maxLen   *int
+	kvGBps   *float64
+	kvLat    *float64
 }
 
 type resizeDefaults struct {
@@ -96,6 +98,8 @@ func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 		kvTokens: fs.Int("kv-tokens", 0, "override: KV cache capacity per replica in tokens"),
 		maxSeqs:  fs.Int("max-num-seqs", 0, "override: scheduler limit on running sequences"),
 		maxLen:   fs.Int("max-model-len", 0, "override: longest prompt plus output a replica accepts"),
+		kvGBps:   fs.Float64("kv-transfer-gbps", 0, "KV transfer bandwidth per GPU in GB/s for disaggregated serving (0 = 50)"),
+		kvLat:    fs.Float64("kv-transfer-latency", 0, "KV transfer latency in seconds for disaggregated serving (0 = 0.001)"),
 	}
 }
 
@@ -196,6 +200,9 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	}
 	if *f.maxLen > 0 {
 		p.Cluster.Engine.MaxModelLen = *f.maxLen
+	}
+	if *f.kvGBps > 0 || *f.kvLat > 0 {
+		p.Cluster.Transfer = &cluster.Transfer{GBps: *f.kvGBps, Latency: *f.kvLat}
 	}
 	if *f.tokScale > 0 && *f.tokScale != 1 {
 		p.Workload.TokenScale = *f.tokScale
