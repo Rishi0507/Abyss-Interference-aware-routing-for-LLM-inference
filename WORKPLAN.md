@@ -183,8 +183,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | P0.2 | Publish this plan and invite Vidhi | Rishi | none | P0.1 | `main` | Done | |
 | P0.3 | Environment setup and golden baseline | Vidhi | none | P0.2 | none | Done | |
 | A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | Merged | #28 |
-| A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | In review | |
-| A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Blocked | |
+| A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | Merged | #30 |
+| A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Ready | |
 | A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Blocked | |
 | B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Merged | #29 |
 | B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | Ready | |
