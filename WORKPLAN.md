@@ -185,7 +185,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | A1 | KV transfer model and flags | Vidhi | Rishi | P0.3 | `disagg-transfer` | Merged | #28 |
 | A2 | Disaggregated policy and roles | Vidhi | Rishi | A1 | `disagg-policy` | Merged | #30 |
 | A3 | Two-stage requests in the simulator | Vidhi | Rishi | A2 | `disagg-sim` | Merged | #33 |
-| A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | In review | #34 |
+| A4 | Tuning, run script and UI label | Vidhi | Rishi | A3 | `disagg-runs` | Merged | #34 |
 | B1 | Ground-truth engine overrides | Rishi | Vidhi | P0.3 | `truth-config` | Merged | #29 |
 | B2 | Non-mixing scheduler variant | Rishi | Vidhi | B1 | `truth-sched` | Merged | #31 |
 | B3 | Kernel-shape variants | Rishi | Vidhi | B1 | `truth-kernels` | Merged | #32 |
