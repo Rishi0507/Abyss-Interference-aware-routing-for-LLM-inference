@@ -42,11 +42,28 @@ type Config struct {
 	Precise  bool          `json:"precise_prefix_index"`
 	Drain    float64       `json:"drain_s"`
 	Timeout  Timeout       `json:"client_timeout"`
+	Transfer *Transfer     `json:"kv_transfer,omitempty"`
 }
 
 type Timeout struct {
 	Factor float64 `json:"ttft_slo_factor"`
 	Floor  float64 `json:"floor_s"`
+}
+
+type Transfer struct {
+	GBps    float64 `json:"gbps,omitempty"`
+	Latency float64 `json:"latency_s,omitempty"`
+}
+
+func (t *Transfer) Time(rep *perf.Replica, tokens int) float64 {
+	gbps, lat := 50.0, 0.001
+	if t != nil && t.GBps > 0 {
+		gbps = t.GBps
+	}
+	if t != nil && t.Latency > 0 {
+		lat = t.Latency
+	}
+	return float64(tokens)*rep.KVBytesPerTokenGPU()/(gbps*1e9) + lat
 }
 
 type Options struct {
