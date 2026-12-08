@@ -79,7 +79,7 @@ Loads are multiples of a reference rate: each trace's own arrival rate replayed 
 
 <!-- capacity -->Measured as the highest load at which at least 80% of requests meet both objectives, Abyss sustains 0.67× (2.03 req/s) against 0.57× (1.73 req/s) for the selfish twin on the conversation trace; 0.51× (3.10 req/s) against 0.38× (2.30 req/s) for the size-interval heuristic on the tool and agent trace; 0.78× (8.57 req/s) against 0.27× (2.96 req/s) for the selfish twin on the coding agent sessions; 0.89× (6.28 req/s) against 0.59× (4.18 req/s) for the llm-d scorer on the mixed-GPU fleet. Loads are multiples of the reference rate, interpolated between the tested levels.<!-- /capacity -->
 
-<!-- sensitivity -->The comparison depends on the latency objectives. Across six variants of the objectives on the two production traces at the reference rate, Abyss's difference from the best existing router ranges from +30 to +66 points, and from the best size-interval setting from -7 to +7 points.<!-- /sensitivity --> <!-- mismatch -->Abyss's replica model is the same code as the simulated servers. When the servers' real prefill or decode speed departs from the model in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace at the reference rate ranges from 68.0% to 80.2% (76.5% with an exact model), its median TTFT prediction error stays between 13% and 15%, and its difference from the size-interval heuristic ranges from -0 to +5 points.<!-- /mismatch -->
+<!-- sensitivity -->The comparison depends on the latency objectives. Across six variants of the objectives on the two production traces at the reference rate, Abyss's difference from the best existing router ranges from +30 to +66 points, and from the best size-interval setting from -7 to +7 points.<!-- /sensitivity --> <!-- mismatch -->Abyss's replica model is the same code as the simulated servers. When the servers' real prefill or decode speed departs from the model in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace at the reference rate ranges from 68.0% to 80.2% (76.5% with an exact model), its median TTFT prediction error stays between 13% and 15%, and its difference from the size-interval heuristic ranges from 0 to +5 points.<!-- /mismatch -->
 
 <!-- ablation -->The second cost does most of the work: removing it drops Abyss from 76.5% to 19.2% on the conversation trace.<!-- /ablation --> Ranking replicas by the request's own predicted latency alone works at light load but degrades near capacity, because requests that each prefer the same cached replica are placed on it together.
 
@@ -156,7 +156,7 @@ Replica models start from published accelerator specifications. `abyss calibrate
 ./abyss calibrate --target http://10.0.0.11:8000 --model llama-3.1-70b --hardware h100 --tp 4 --out node-a.json
 ```
 
-The `efficiency` object in the output goes into that backend's entry in the gateway configuration. Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from 23% to 1.2%. `scripts/gpu/` contains the procedure for repeating the comparison on vLLM servers.
+The `efficiency` object in the output goes into that backend's entry in the gateway configuration. <!-- calibration -->Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from 23% to 1.1%.<!-- /calibration --> `scripts/gpu/` contains the procedure for repeating the comparison on vLLM servers.
 
 ## Reproducing the results
 
@@ -201,7 +201,7 @@ Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3
 ## Limitations
 
 - Results come from simulation. The engine and step-time models follow vLLM V1 scheduling and published accelerator specifications; the procedure in `scripts/gpu/` for validating them on GPUs has not yet been run.
-- Abyss's twin and the simulated servers share code, so structural differences between the twin and a real engine are not represented. The robustness section of the evaluation covers speed errors.
+- <!-- structural -->Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -2.4 to +0.3 points. Other differences from a real engine, such as swap-based preemption, remain untested.<!-- /structural -->
 - Baselines are reimplementations from public documentation, evaluated with default and held-out tuned parameters.
 - The objective counts requests, which favors short requests over long ones, as the per-length tables in the evaluation show.
 - `abyss-pool` depends on the size-interval cutoff, and no single policy leads on every workload.

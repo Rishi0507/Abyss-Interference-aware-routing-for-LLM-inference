@@ -59,7 +59,7 @@ TITLES = {
 
 def setup():
     family = None
-    for f in font_manager.findSystemFonts():
+    for f in sorted(font_manager.findSystemFonts()):
         name = os.path.basename(f).lower()
         if "segoeui" in name or "inter" in name:
             family = font_manager.FontProperties(fname=f).get_name()

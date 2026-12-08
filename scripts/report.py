@@ -81,6 +81,14 @@ ROBUST_GROUPS = [
     ]),
 ]
 ROBUST_LABELS = {k: v for _, rows in ROBUST_GROUPS for k, v in rows}
+STRUCT_GROUP = "Structural difference that the model does not represent"
+STRUCTURAL = [
+    ("config-mismatch", "Replicas run 2048 tokens and 128 sequences per step; Abyss assumes 8192 and 256", "the hidden step budget"),
+    ("no-mix", "Steps are prefill-only while a prompt waits, decode-only otherwise", "steps without mixing"),
+    ("additive-kernels", "Step time is compute time plus memory time, with no overlap", "additive step time"),
+    ("graph-pad", "Decode-only batches padded to a CUDA graph size", "graph padding"),
+    ("no-mix-additive", "Steps without mixing and additive step time", "both scheduler and step-time changes"),
+]
 MISMATCH = [k for k, _ in ROBUST_GROUPS[2][1]]
 SENSITIVITY = [
     ("reference", "Reference: TTFT 1 s + 0.15 s per 1k tokens, TPOT 80 ms"),
@@ -221,6 +229,7 @@ class Data:
         for k in ROBUST_LABELS:
             if exists(os.path.join("robustness", k + ".json")):
                 self.robust[k] = load(os.path.join("robustness", k + ".json"))
+        self.struct = {k: load(os.path.join("structural", k + ".json")) for k, _, _ in STRUCTURAL if exists(os.path.join("structural", k + ".json"))}
         self.sens = {}
         for p in SENS_PRESETS:
             for k, _ in SENSITIVITY:
@@ -596,7 +605,66 @@ def mismatch_sentence(D):
     return (f"Abyss's replica model is the same code as the simulated servers. When the servers' real prefill or decode speed departs from the model in ways a single speed factor cannot absorb, "
             f"Abyss's attainment on the conversation trace at the reference rate ranges from {pct(min(pv))} to {pct(max(pv))} ({pct(base['attainment'])} with an exact model), "
             f"its median TTFT prediction error stays between {pct(min(err), 0)} and {pct(max(err), 0)}, and its difference from the size-interval heuristic ranges from "
-            f"{100 * min(hx):+.0f} to {100 * max(hx):+.0f} points.")
+            f"{signed(min(hx))} to {signed(max(hx))} points.")
+
+
+def signed(v, d=0):
+    v = round(100 * v, d)
+    return f"{v:+.{d}f}" if v else f"{0:.{d}f}"
+
+
+def struct_rows(D):
+    return [(k, name, short, D.struct[k]["points"]) for k, name, short in STRUCTURAL if k in D.struct]
+
+
+def struct_other(D, pts, s):
+    return max(best(pts, s, EXISTING), D.robust_heuristic(pts, s), key=lambda x: x["attainment"])
+
+
+def structural_sentence(D):
+    rows = struct_rows(D)
+    if not rows:
+        return ""
+    base = D.main["conversation-70b"]["points"]
+    ss = [0.75, 1]
+    dv = [at(pts, "abyss", s)["attainment"] - at(base, "abyss", s)["attainment"] for *_, pts in rows for s in ss]
+    lost = [(short, s) for _, _, short, pts in rows for s in ss if at(pts, "abyss", s)["attainment"] < struct_other(D, pts, s)["attainment"]]
+    ttft = [(at(pts, "abyss", 1)["pred_error_p50"], short) for _, _, short, pts in rows]
+    tpot = [(at(pts, "abyss", 1)["tpot_pred_error_p50"], short) for _, _, short, pts in rows]
+    b = at(base, "abyss", 1)
+    out = (f"Against the exact model ({pct(at(base, 'abyss', 0.75)['attainment'])} at 0.75× and {pct(b['attainment'])} at 1×), the five structural differences change Abyss's attainment by "
+           f"{signed(min(dv), 1)} to {signed(max(dv), 1)} points. Abyss stays ahead of the best existing router and the best heuristic in {len(rows) * len(ss) - len(lost)} of {len(rows) * len(ss)} cases")
+    out += f"; it falls behind with {join([f'{short} at {s:g}×' for short, s in lost])}. " if lost else ". "
+    hi, hi_name = max(ttft)
+    lo_p, lo_p_name = min(tpot)
+    out += (f"At the reference rate, Abyss's median TTFT prediction error is {pct(b['pred_error_p50'], 0)} with the exact model and {pct(min(ttft)[0], 0)} to {pct(hi, 0)} here, highest with {hi_name}. "
+            f"Its median TPOT prediction error is {pct(b['tpot_pred_error_p50'], 0)} with the exact model and lowest with {lo_p_name}, at {pct(lo_p, 0)}.")
+    return out
+
+
+STRUCT_TEXT = ("The structural rows keep Abyss's model unchanged and change only the replicas. The hidden step budget runs them with 2048 tokens and 128 sequences per step while Abyss assumes 8192 and 256. "
+               "Without mixing, a step is prefill-only while any prompt waits or is prefilling and decode-only otherwise, as vLLM scheduled before chunked prefill. "
+               "Additive step time adds compute and memory time where the model takes the larger of the two. Graph padding rounds a decode-only batch up to 1, 2, 4 or a multiple of 8 tokens up to 512, "
+               "a simplified version of vLLM's default CUDA graph capture sizes. The robustness figure omits these rows.")
+
+
+def calibration_sentence(D):
+    c = D.calib
+    if not c:
+        return ""
+    return f"Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from {pct(c['default_median_abs_rel_error'], 0)} to {pct(c['median_abs_rel_error'])}."
+
+
+def structural_limit(D):
+    rows = struct_rows(D)
+    if not rows:
+        return "Abyss's twin and the simulated replicas share code, so structural differences between the twin and a real engine are not represented."
+    base = D.main["conversation-70b"]["points"]
+    dv = [at(pts, "abyss", s)["attainment"] - at(base, "abyss", s)["attainment"] for *_, pts in rows for s in [0.75, 1]]
+    return ("Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: "
+            "a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, "
+            f"decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by {signed(min(dv), 1)} to {signed(max(dv), 1)} points. "
+            "Other differences from a real engine, such as swap-based preemption, remain untested.")
 
 
 def update_readme(D):
@@ -609,6 +677,8 @@ def update_readme(D):
         "capacity": capacity_sentence(D),
         "sensitivity": sensitivity_sentence(D),
         "mismatch": mismatch_sentence(D),
+        "structural": structural_limit(D),
+        "calibration": calibration_sentence(D),
         "ablation": ablation_sentence(D),
         "roles": roles_sentence(D),
         "fairness": fairness_sentence(D),
@@ -783,13 +853,14 @@ def md_ablation(D):
 
 def md_robust(D):
     out = ["| Condition | Abyss, 0.75× | Existing, 0.75× | Heuristic, 0.75× | Abyss, 1× | Existing, 1× | Heuristic, 1× | Abyss TTFT error, 1× |", "|---|---|---|---|---|---|---|---|"]
-    for group, rows in ROBUST_GROUPS:
-        present = [(k, n) for k, n in rows if k in D.robust]
+    groups = [(g, [(k, n, D.robust[k]) for k, n in rows if k in D.robust]) for g, rows in ROBUST_GROUPS]
+    groups.append((STRUCT_GROUP, [(k, n, D.struct[k]) for k, n, _ in STRUCTURAL if k in D.struct]))
+    for group, present in groups:
         if not present:
             continue
         out.append(f"| *{group}* | | | | | | | |")
-        for k, name in present:
-            pts = D.robust[k]["points"]
+        for k, name, d in present:
+            pts = d["points"]
             cells = []
             for s in [0.75, 1]:
                 e = best(pts, s, EXISTING)
@@ -916,7 +987,7 @@ def write_evaluation(D):
         "",
         "All policies run in the same discrete-event fleet simulator (`internal/cluster`). Replicas are instances of the engine model described in [design.md](design.md). Their real step times differ from Abyss's model in two ways the router never sees: a per-replica speed bias drawn uniformly from ±12% and per-step lognormal jitter with σ = 0.06. Policies observe the fleet only through the signals in section 6 of the design document. No policy knows output lengths.",
         "",
-        "Abyss's replica twin is the same engine code as the simulated replicas, so in the main experiments its model of each server is exact apart from the hidden bias and jitter. The robustness section adds model errors that change prefill and decode speed by different amounts, which a single speed factor cannot absorb.",
+        "Abyss's replica twin is the same engine code as the simulated replicas, so in the main experiments its model of each server is exact apart from the hidden bias and jitter. The robustness section adds model errors that change prefill and decode speed by different amounts, which a single speed factor cannot absorb, and structural differences in the replicas' configuration, scheduler and step-time shape.",
         "",
         "Arrivals are open loop. A client abandons a request with no first token after `max(30 s, 4 × TTFT objective)`; abandoned requests free their memory and count as misses.",
         "",
@@ -1033,9 +1104,11 @@ def write_evaluation(D):
         "",
         "## Robustness",
         "",
-        "The conversation trace rerun with different engine settings, with replicas whose real speed differs uniformly from Abyss's model, and with model errors that change prefill and decode speed by different amounts, three windows each. Existing is the strongest of llm-d predicted latency, the llm-d scorer, Dynamo and Preble-style; the heuristic is the best of size-interval (default and tuned on the reference conditions) and least work.",
+        "The conversation trace rerun with different engine settings, with replicas whose real speed differs uniformly from Abyss's model, with model errors that change prefill and decode speed by different amounts, and with structural differences that Abyss's model does not represent, three windows each. Existing is the strongest of llm-d predicted latency, the llm-d scorer, Dynamo and Preble-style; the heuristic is the best of size-interval (default and tuned on the reference conditions) and least work.",
         "",
         mismatch_sentence(D),
+        "",
+        STRUCT_TEXT + " " + structural_sentence(D) if D.struct else "",
         "",
         "![Robustness](figures/robustness.svg)",
         "",
@@ -1089,7 +1162,7 @@ def write_evaluation(D):
         "## Limitations",
         "",
         "- Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so.",
-        "- Exact replica model: Abyss's twin and the simulated replicas share code, so structural differences between the twin and a real engine (scheduler details, kernels whose cost does not follow the roofline model) are not represented. The model-error rows in the robustness section cover speed errors only.",
+        "- Replica model: " + structural_limit(D),
         "- Reimplemented baselines: they follow public documentation and either default or held-out tuned parameters, not the original code.",
         "- Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.",
         "- Request-count objective: optimizing the number of requests that meet their objectives favors short requests, as the length tables show.",
