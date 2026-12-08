@@ -368,3 +368,65 @@ func TestDisaggRejectsBadPoolSizes(t *testing.T) {
 		t.Fatalf("disagg on one replica got %v", d.Action)
 	}
 }
+
+func TestDisaggKVPrefersCachedPrefillReplica(t *testing.T) {
+	p, err := New("disagg-kv:2,1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := fleet(t, 4)
+	cached := []int{0, 30, 32, 32}
+	for i, b := range f.Backends {
+		i := i
+		b.Match = func([]uint64) int { return cached[i] }
+	}
+	r := request(1, 0, 2048, []uint64{1})
+	if d := p.Route(f, r); d.Action != Dispatch || d.Backend != 1 {
+		t.Fatalf("prompt got %v on %d, want prefill replica 1 with the cached prefix", d.Action, d.Backend)
+	}
+	f.Backends[1].Inflight = append(f.Backends[1].Inflight, &Request{Input: 200 * 64})
+	if d := p.Route(f, r); d.Backend != 0 {
+		t.Fatalf("w = 1 sent the prompt to %d, want the idle prefill replica 0", d.Backend)
+	}
+	q, _ := New("disagg-kv:2,64", 1)
+	if d := q.Route(f, r); d.Backend != 1 {
+		t.Fatalf("w = 64 sent the prompt to %d, want the cached replica 1", d.Backend)
+	}
+}
+
+func TestDisaggKVKeepsTheDisaggPools(t *testing.T) {
+	p, _ := New("disagg-kv:2,4", 1)
+	d, ok := p.(Disaggregated)
+	if !ok {
+		t.Fatal("disagg-kv is not a disaggregated policy")
+	}
+	f := fleet(t, 4)
+	for i, want := range []bool{true, true, false, false} {
+		if got := d.Prefill(f, i); got != want {
+			t.Fatalf("replica %d prefill = %v, want %v", i, got, want)
+		}
+	}
+	for _, b := range f.Backends {
+		b.FreeKV = func() int { return 1 << 20 }
+	}
+	f.Backends[2].Inflight = append(f.Backends[2].Inflight, &Request{Input: 3000})
+	if b, ok := d.RouteDecode(f, request(1, 0, 1000, nil)); !ok || b != 3 {
+		t.Fatalf("decode went to %d (%v), want the emptier decode replica 3", b, ok)
+	}
+	q, _ := New("disagg-kv", 1)
+	if got := q.(Disaggregated).Prefill(f, 1); !got {
+		t.Fatal("default disagg-kv should put half the fleet in the prefill pool")
+	}
+}
+
+func TestDisaggKVRejectsBadParameters(t *testing.T) {
+	for _, s := range []string{"disagg-kv:0,1", "disagg-kv:2,-1", "disagg-kv:2"} {
+		if _, err := New(s, 1); err == nil {
+			t.Errorf("%s should fail", s)
+		}
+	}
+	p, _ := New("disagg-kv:4,1", 1)
+	if d := p.Route(fleet(t, 4), request(1, 0, 100, nil)); d.Action != Reject {
+		t.Fatalf("disagg-kv:4,1 on 4 replicas got %v", d.Action)
+	}
+}

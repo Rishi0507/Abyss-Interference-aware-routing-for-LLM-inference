@@ -481,11 +481,32 @@ def disagg_rows(D, s):
         pts = d["points"]
         sita = D.choice(p, "sita") or "sita"
         tuned = D.choice(p, "disagg") or "disagg"
+        kv = D.choice(p, "disagg-kv") or "disagg-kv"
         n = len(d["fleet"])
         out.append({"preset": p, "abyss": at(pts, "abyss", s), "pool_tuned": at(pts, sita.replace("sita", "abyss-pool", 1), s), "sita_tuned": at(pts, sita, s),
                     "disagg": at(pts, "disagg", s), "disagg_tuned": at(pts, tuned, s), "tuned": tuned, "n": n,
-                    "p": int(tuned.split(":")[1]) if ":" in tuned else max(1, round(n / 2)), "p_default": max(1, round(n / 2))})
+                    "p": int(tuned.split(":")[1]) if ":" in tuned else max(1, round(n / 2)), "p_default": max(1, round(n / 2)),
+                    "kv": at(pts, kv, s), "kv_spec": kv_text(kv, n)})
     return out
+
+
+def kv_text(spec, n):
+    p, w = spec.split(":")[1].split(",") if ":" in spec else (max(1, round(n / 2)), 1)
+    return f"{int(float(p))} of {n}, w = {float(w):g}"
+
+
+def has_kv(D):
+    return any(r["kv"] for s in scales(next(iter(D.disagg.values()))["points"]) for r in disagg_rows(D, s)) if D.disagg else False
+
+
+def kv_sentence(D):
+    if not has_kv(D):
+        return ""
+    rows = [r for r in disagg_rows(D, 1) if r["kv"]]
+    gains = [r["kv"]["attainment"] - max(r["disagg"]["attainment"], r["disagg_tuned"]["attainment"]) for r in rows]
+    gaps = [r["abyss"]["attainment"] - r["kv"]["attainment"] for r in rows]
+    return (f"At the reference rate, routing prefills by cache match and load changes attainment by {100 * min(gains):+.0f} to {100 * max(gains):+.0f} points against the better plain split, "
+            f"and Abyss's difference from the cache-aware split ranges from {100 * min(gaps):+.0f} to {100 * max(gaps):+.0f} points.")
 
 
 def disagg_split(d, policy, s, stage, q):
@@ -530,14 +551,23 @@ def disagg_sentence(D):
 
 
 def md_disagg(D):
-    out = ["| Workload | Load | Abyss | Abyss in pools, tuned cutoff | Size-interval, tuned | Disaggregated, half prefill | Disaggregated, tuned | Prefill replicas, tuned |", "|---|---|---|---|---|---|---|---|"]
+    kv = has_kv(D)
+    out = ["| Workload | Load | Abyss | Abyss in pools, tuned cutoff | Size-interval, tuned | Disaggregated, half prefill | Disaggregated, tuned | Prefill replicas, tuned |"
+           + (" Disaggregated, cache-aware, tuned | Cache-aware setting |" if kv else ""), "|---|---|---|---|---|---|---|---|" + ("---|---|" if kv else "")]
     for s in scales(next(iter(D.disagg.values()))["points"]):
         for r in disagg_rows(D, s):
-            vals = [r["abyss"], r["pool_tuned"], r["sita_tuned"], r["disagg"], r["disagg_tuned"]]
+            vals = [r["abyss"], r["pool_tuned"], r["sita_tuned"], r["disagg"], r["disagg_tuned"]] + ([r["kv"]] if kv and r["kv"] else [])
             top = max(v["attainment"] for v in vals)
             cells = [f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
-            out.append(f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells) + f" | {r['p']} of {r['n']} |")
+            row = f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells[:5]) + f" | {r['p']} of {r['n']} |"
+            if kv:
+                row += f" {cells[5]} | {r['kv_spec']} |" if r["kv"] else " n/a | n/a |"
+            out.append(row)
     return "\n".join(out)
+
+
+KV_INTRO = ("The cache-aware variant keeps the same prefill pool, KV transfer and decode routing, but places each prefill with the Dynamo KV router's cost restricted to the prefill pool: "
+            "w times the blocks the replica would have to prefill plus the blocks active on it. The pool size and w were tuned together on the tuning window, over every split from 1 to n - 1 and w in 1, 2, 4, 8, 16, 32 and 64.")
 
 
 def md_transfer(D):
@@ -1132,6 +1162,7 @@ def write_evaluation(D):
         "",
         disagg_sentence(D),
         "",
+        *([KV_INTRO, "", kv_sentence(D), ""] if has_kv(D) else []),
         md_disagg(D) if D.disagg else "",
         "",
         "Bandwidth sweep with the tuned split on the conversation trace at the reference rate:",

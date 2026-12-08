@@ -401,25 +401,29 @@ type dynamo struct {
 
 func (p *dynamo) Name() string { return p.nameOr("dynamo") }
 
-func (p *dynamo) Route(f *Fleet, r *Request) Decision {
+// kvCost is Dynamo's KV router cost for placing r on b: w times the blocks
+// b must prefill plus the blocks active on b once r is added.
+func kvCost(f *Fleet, b *Backend, r *Request, w float64) float64 {
 	bt := float64(max(f.BlockTokens, 1))
 	reqBlocks := math.Ceil(float64(r.Input) / bt)
+	overlap := 0
+	if b.Match != nil && len(r.Hashes) > 0 {
+		overlap = b.Match(r.Hashes)
+	}
+	active := reqBlocks
+	for _, x := range b.Inflight {
+		active += math.Ceil(float64(x.Input+x.Generated) / bt)
+	}
+	return w*(reqBlocks-float64(overlap)) + active
+}
+
+func (p *dynamo) Route(f *Fleet, r *Request) Decision {
 	best, bestCost := -1, math.Inf(1)
 	for _, b := range f.Backends {
 		if !b.Healthy {
 			continue
 		}
-		overlap := 0
-		if b.Match != nil && len(r.Hashes) > 0 {
-			overlap = b.Match(r.Hashes)
-		}
-		prefill := reqBlocks - float64(overlap)
-		active := reqBlocks
-		for _, x := range b.Inflight {
-			active += math.Ceil(float64(x.Input+x.Generated) / bt)
-		}
-		c := p.weight*prefill + active
-		if c < bestCost {
+		if c := kvCost(f, b, r, p.weight); c < bestCost {
 			best, bestCost = b.Index, c
 		}
 	}

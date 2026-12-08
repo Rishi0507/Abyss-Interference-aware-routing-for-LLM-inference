@@ -57,6 +57,13 @@ func Families(replicas int) []Family {
 			dis = append(dis, fmt.Sprintf("disagg:%d", k))
 		}
 		fams = append(fams, Family{Name: "disagg", Default: "disagg", Grid: dis})
+		var kv []string
+		for k := 1; k < replicas; k++ {
+			for _, w := range []int{1, 2, 4, 8, 16, 32, 64} {
+				kv = append(kv, fmt.Sprintf("disagg-kv:%d,%d", k, w))
+			}
+		}
+		fams = append(fams, Family{Name: "disagg-kv", Default: "disagg-kv", Grid: kv})
 	}
 	return fams
 }
