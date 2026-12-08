@@ -253,7 +253,7 @@ Against the best existing router on each workload, Abyss is ahead by 27 to 61 po
 
 #### Mooncake conversation trace, Llama 3.1 70B
 
-Parameters chosen on the tuning window: chwbl `chwbl:1.1`, dynamo `dynamo:8`, llm-d `llm-d:8,2,0`, sglang `sglang:0.1,8,1.05`, sita `sita:32768,1`.
+Parameters chosen on the tuning window: chwbl `chwbl:1.1`, disagg `disagg:3`, dynamo `dynamo:8`, llm-d `llm-d:8,2,0`, sglang `sglang:0.1,8,1.05`, sita `sita:32768,1`.
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
@@ -262,7 +262,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:1.1`, dynamo `dynamo:8`, ll
 
 #### Mooncake tool and agent trace, Llama 3.1 70B
 
-Parameters chosen on the tuning window: chwbl `chwbl:3`, dynamo `dynamo:8`, llm-d `llm-d:2,1,0`, sglang `sglang:0.1,8,1.25`, sita `sita:16384,1`.
+Parameters chosen on the tuning window: chwbl `chwbl:3`, disagg `disagg:3`, dynamo `dynamo:8`, llm-d `llm-d:2,1,0`, sglang `sglang:0.1,8,1.25`, sita `sita:16384,1`.
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
@@ -271,7 +271,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:3`, dynamo `dynamo:8`, llm-
 
 #### Coding agent sessions, Llama 3.1 8B
 
-Parameters chosen on the tuning window: chwbl `chwbl:1.5`, dynamo `dynamo:8`, llm-d `llm-d:8,0,1`, sglang `sglang:0.1,8,2`, sita `sita:40960,1`.
+Parameters chosen on the tuning window: chwbl `chwbl:1.5`, disagg `disagg:5`, dynamo `dynamo:8`, llm-d `llm-d:8,0,1`, sglang `sglang:0.1,8,2`, sita `sita:40960,1`.
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
@@ -280,7 +280,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:1.5`, dynamo `dynamo:8`, ll
 
 #### Chat, agent and RAG mix, Qwen3 32B
 
-Parameters chosen on the tuning window: chwbl `chwbl:2`, dynamo `dynamo:8`, llm-d `llm-d:8,1,0`, sglang `sglang:0.1,32,1.05`, sita `sita:32768,1`.
+Parameters chosen on the tuning window: chwbl `chwbl:2`, disagg `disagg:3`, dynamo `dynamo:8`, llm-d `llm-d:8,1,0`, sglang `sglang:0.1,32,1.05`, sita `sita:32768,1`.
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
@@ -303,6 +303,40 @@ With the same cutoff and pools, pricing inside the pools matches or beats least 
 | Tool and agent trace | 1× | 75.7% | **81.0%** | **81.0%** | 77.3% | 77.3% |
 | Coding agent sessions | 1× | **71.9%** | 19.7% | 66.5% | 19.2% | 65.9% |
 | Mixed traffic, mixed GPUs | 1× | 75.6% | 75.3% | **85.0%** | 72.8% | 84.2% |
+
+## Comparison with disaggregated serving
+
+In a disaggregated deployment, some replicas run only prefill and the rest run only decode, so a decode never shares a step with a long prefill. The baseline puts the replicas with the fastest prefill in the prefill pool. A request is prefilled on the prefill replica with the least outstanding prefill work, with credit for prefix-cache hits. Its KV cache then moves to the decode replica with the fewest KV tokens in use among those with room for it; requests that fit nowhere wait in a queue. The transfer starts when prefill completes and takes the prompt's KV bytes per GPU divided by the bandwidth per GPU, plus a fixed latency. The bandwidth is 50 GB/s per GPU, one 400 Gb/s network adapter per GPU as in a DGX H100 node; the 1 ms latency is an assumption. The full prompt moves, with no prefix reuse on the decode side. TTFT is recorded when the decode replica receives the KV cache, since the client streams from the decode replica. The number of prefill replicas was tuned on the tuning window over every split from 1 to n - 1, and all policies were evaluated on the same two held-out windows as above. The Abyss in pools and size-interval columns use the cutoff tuned for the size-interval heuristic.
+
+At the reference rate, the better of the default and tuned split meets both objectives for 0.8% to 10.8% of requests, against 71.9% to 75.7% for Abyss. At 0.75× load it reaches at most 34.9%, on the tool and agent trace. Disaggregation leads on no workload at either load. With the tuned split at the reference rate, 20% to 73% of requests are abandoned before their first token. Among completed requests, most of the time to first token passes before prefill completes: the median time from arrival to the end of prefill is 13.2 s to 28.6 s across workloads, while the median KV transfer takes 8 ms to 50 ms. On the conversation trace, the tuned split meets both objectives for 0.7%, 0.8% and 0.7% of requests at 12.5, 50 and 450 GB/s per GPU, so transfer bandwidth changes attainment by less than one point.
+
+| Workload | Load | Abyss | Abyss in pools, tuned cutoff | Size-interval, tuned | Disaggregated, half prefill | Disaggregated, tuned | Prefill replicas, tuned |
+|---|---|---|---|---|---|---|---|
+| Conversation trace | 0.75× | 75.3% | **78.4%** | 73.3% | 0.2% | 28.1% | 3 of 4 |
+| Tool and agent trace | 0.75× | 72.1% | **81.7%** | 77.8% | 0.9% | 34.9% | 3 of 4 |
+| Coding agent sessions | 0.75× | **82.7%** | 66.7% | 66.6% | 8.1% | 9.3% | 5 of 8 |
+| Mixed traffic, mixed GPUs | 0.75× | 84.0% | 85.1% | **85.1%** | 15.4% | 15.4% | 3 of 6 |
+| Conversation trace | 1× | **75.4%** | 66.2% | 54.4% | 0.1% | 0.8% | 3 of 4 |
+| Tool and agent trace | 1× | 75.7% | **81.0%** | 77.3% | 0.1% | 1.8% | 3 of 4 |
+| Coding agent sessions | 1× | **71.9%** | 66.5% | 65.9% | 6.5% | 6.7% | 5 of 8 |
+| Mixed traffic, mixed GPUs | 1× | 75.6% | **85.0%** | 84.2% | 10.8% | 10.8% | 3 of 6 |
+
+Bandwidth sweep with the tuned split on the conversation trace at the reference rate:
+
+| KV transfer bandwidth per GPU | Represents | Attainment | Median TTFT | Median KV transfer |
+|---|---|---|---|---|
+| 12.5 GB/s | 100 Gb/s network | 0.7% | 22.4 s | 39 ms |
+| 50 GB/s | 400 Gb/s per GPU, the default | 0.8% | 21.6 s | 11 ms |
+| 450 GB/s | NVLink inside one node | 0.7% | 21.4 s | 2 ms |
+
+Time to first token of the tuned split at the reference rate, by stage. Stage times cover completed requests only; the abandoned column counts requests the client gave up on before their first token. Each value is the mean over the two held-out windows:
+
+| Workload | Prefill replicas | Abandoned | Arrival to end of prefill, median | Arrival to end of prefill, p90 | KV transfer, median | KV transfer, p90 | Wait for a decode slot, median | Wait for a decode slot, p90 |
+|---|---|---|---|---|---|---|---|---|
+| Conversation trace | 3 of 4 | 20.3% | 19.9 s | 28.2 s | 11 ms | 40 ms | 0 ms | 3.97 s |
+| Tool and agent trace | 3 of 4 | 20.8% | 13.2 s | 21.5 s | 11 ms | 25 ms | 0 ms | 14.6 s |
+| Coding agent sessions | 5 of 8 | 73.2% | 28.6 s | 29.8 s | 50 ms | 93 ms | 0 ms | 4.60 s |
+| Mixed traffic, mixed GPUs | 3 of 6 | 49.2% | 27.8 s | 29.8 s | 8 ms | 53 ms | 0 ms | 0 ms |
 
 ## Sensitivity to the latency objectives
 
@@ -417,10 +451,10 @@ Decision time per request, measured with Go's benchmark harness on AMD Ryzen 3 3
 
 | Replicas | Every replica | Every replica, parallel | Shortlist of 8 |
 |---|---|---|---|
-| 8 | 0.26 ms | 0.14 ms | 0.26 ms |
-| 16 | 0.56 ms | 0.28 ms | 0.36 ms |
-| 32 | 1.45 ms | 0.56 ms | 0.32 ms |
-| 64 | 2.59 ms | 1.15 ms | 0.33 ms |
+| 8 | 0.29 ms | 0.28 ms | 0.31 ms |
+| 16 | 0.65 ms | 0.25 ms | 0.26 ms |
+| 32 | 1.13 ms | 0.69 ms | 0.37 ms |
+| 64 | 1.99 ms | 1.20 ms | 0.32 ms |
 
 ## Where the gain comes from
 
@@ -464,10 +498,10 @@ Abyss maximizes the number of requests that meet their objectives, and the longe
 
 | Workload | Median relative TTFT prediction error | Mean decision time (simulation) |
 |---|---|---|
-| Mooncake conversation trace, Llama 3.1 70B | 6% to 13% | 0.22 to 0.63 ms |
-| Mooncake tool and agent trace, Llama 3.1 70B | 16% to 23% | 0.21 to 0.43 ms |
-| Coding agent sessions, Llama 3.1 8B | 8% to 11% | 2.99 to 4.03 ms |
-| Chat, agent and RAG mix, Qwen3 32B | 11% to 14% | 0.75 to 1.56 ms |
+| Mooncake conversation trace, Llama 3.1 70B | 6% to 13% | 0.10 to 0.30 ms |
+| Mooncake tool and agent trace, Llama 3.1 70B | 16% to 23% | 0.09 to 0.19 ms |
+| Coding agent sessions, Llama 3.1 8B | 8% to 11% | 1.58 to 1.81 ms |
+| Chat, agent and RAG mix, Qwen3 32B | 11% to 14% | 0.47 to 0.92 ms |
 
 Prediction error is measured against the real first token of each dispatched request, under hidden speed bias and jitter, unknown output lengths and future arrivals. The robustness table gives the error under model mismatch.
 
@@ -475,17 +509,17 @@ Prediction error is measured against the real first token of each dispatched req
 
 ![Calibration](figures/calibration.svg)
 
-`abyss calibrate` against an emulated H100 configured to run 30% slower than its model. The default model's median error is 23.3%; after fitting it is 1.2% (maximum 7.7%). The emulator uses the same model family, so this verifies the measurement and fitting procedure, not the model's fidelity to real GPUs.
+`abyss calibrate` against an emulated H100 configured to run 30% slower than its model. The default model's median error is 23.2%; after fitting it is 1.1% (maximum 4.0%). The emulator uses the same model family, so this verifies the measurement and fitting procedure, not the model's fidelity to real GPUs.
 
 | Measurement | Measured | Fitted model | Default model |
 |---|---|---|---|
-| Prefill, 258 tokens | 14.1 ms | 13.9 ms | 9.9 ms |
-| Prefill, 1,026 tokens | 36.4 ms | 37.5 ms | 28.0 ms |
-| Prefill, 2,050 tokens | 67.7 ms | 70.7 ms | 53.3 ms |
-| Prefill, 4,098 tokens | 155.2 ms | 143.2 ms | 107.9 ms |
-| Prefill, 8,194 tokens | 320.4 ms | 322.9 ms | 241.0 ms |
-| Prefill, 16,386 tokens | 752.6 ms | 762.3 ms | 559.0 ms |
-| Decode step, batch 1 | 10.2 ms | 10.1 ms | 7.8 ms |
+| Prefill, 258 tokens | 15.1 ms | 15.0 ms | 9.9 ms |
+| Prefill, 1,026 tokens | 39.1 ms | 38.7 ms | 28.0 ms |
+| Prefill, 2,050 tokens | 69.0 ms | 71.8 ms | 53.3 ms |
+| Prefill, 4,098 tokens | 146.1 ms | 143.3 ms | 107.9 ms |
+| Prefill, 8,194 tokens | 324.9 ms | 318.2 ms | 241.0 ms |
+| Prefill, 16,386 tokens | 727.0 ms | 736.4 ms | 559.0 ms |
+| Decode step, batch 1 | 10.2 ms | 10.2 ms | 7.8 ms |
 | Decode step, batch 4 | 10.3 ms | 10.3 ms | 8.0 ms |
 | Decode step, batch 16 | 11.0 ms | 11.0 ms | 8.5 ms |
 | Decode step, batch 32 | 11.9 ms | 11.9 ms | 9.1 ms |
