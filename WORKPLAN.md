@@ -193,8 +193,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Merged | #36 |
 | I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | Merged | #37 |
 | I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Merged | #38 |
-| I4 | Final check | Vidhi | none | I3 | none | Ready | |
-| I5 | Wrap-up | Rishi | none | I4 | `main` | Blocked | |
+| I4 | Final check | Vidhi | none | I3 | none | Done | |
+| I5 | Wrap-up | Rishi | none | I4 | `main` | Ready | |
 
 ## 7. Rules for every step
 
@@ -562,6 +562,7 @@ Decisions taken before this plan, which both people should keep.
 | Baselines are tuned on window 1 and evaluated on held-out windows 0 and 2 | A fair comparison needs the same tuning budget for every policy |
 | Any change on the Abyss code path requires rerunning all `scripts/run-*.sh` | The simulator is deterministic, so stale results are detectable and must not ship |
 | Capacity at 90 or 95% attainment is not reported; the paper states the ceiling | The best policy only reaches 84 to 98% even at 0.25x load |
+| Four commits from 2026-11-02 (`4182246`, `ab92c07`, `59ea081`, `458c17c`) keep an accidental `Co-Authored-By` trailer and are a known exception to I4 check 4 (2026-12-08) | Removing it would rewrite every later commit on `main` and force both clones to re-clone; no other commit carries one |
 
 ## 13. Reference
 
