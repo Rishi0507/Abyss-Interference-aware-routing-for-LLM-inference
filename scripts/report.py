@@ -99,6 +99,7 @@ SENSITIVITY = [
     ("tpot-min-16", "TPOT objective only for responses of 16 tokens or more"),
 ]
 SENS_PRESETS = ["conversation-70b", "toolagent-70b"]
+TTFT_SCALES = [1, 2, 4, 8]
 TRANSFER = [("12.5", "100 Gb/s network"), ("50", "400 Gb/s per GPU, the default"), ("450", "NVLink inside one node")]
 STAGES = [("prefill", "Arrival to end of prefill"), ("kv_transfer", "KV transfer"), ("decode_wait", "Wait for a decode slot")]
 TARGETS = [0.8, 0.7]
@@ -236,6 +237,12 @@ class Data:
                 path = os.path.join("sensitivity", f"{p}-{k}.json")
                 if exists(path):
                     self.sens.setdefault(p, {})[k] = load(path)
+        self.ttft = {}
+        for p in PRESETS:
+            for m in TTFT_SCALES:
+                path = os.path.join("sensitivity", f"{p}-ttft-scale-{m}.json")
+                if exists(path):
+                    self.ttft.setdefault(p, {})[m] = load(path)
         self.scaling = {}
         for n in [8, 16, 32, 64]:
             if exists(os.path.join("scaling", f"replicas-{n}.json")):
@@ -304,6 +311,10 @@ class Data:
         existing = best(d, s, EXISTING)
         heur = best(d, s, HEURISTIC)
         return pig, at(d, "abyss-selfish", s), existing, heur
+
+    def ttft_row(self, preset, m, s):
+        d = self.ttft[preset][m]["points"]
+        return at(d, "abyss", s), at(d, "abyss-selfish", s), best(d, s, EXISTING), best(d, s, HEURISTIC)
 
 
 def loc():
@@ -594,6 +605,28 @@ def sensitivity_sentence(D):
             f"from {100 * min(hx):+.0f} to {100 * max(hx):+.0f} points.")
 
 
+def ttft_scale_sentence(D):
+    if not D.ttft:
+        return ""
+    diffs, change = [], []
+    for p in PRESETS:
+        for m in D.ttft.get(p, {}):
+            pig, _, _, h = D.ttft_row(p, m, 1)
+            diffs.append(pig["attainment"] - h["attainment"])
+        ms = sorted(D.ttft.get(p, {}))
+        if len(ms) > 1:
+            a, b = D.ttft_row(p, ms[0], 1)[0], D.ttft_row(p, ms[-1], 1)[0]
+            change.append((abs(b["attainment"] - a["attainment"]), p, ms[0], ms[-1], a, b))
+    if not diffs:
+        return ""
+    out = (f"With the TTFT objective multiplied by up to {max(m for v in D.ttft.values() for m in v)} on {'all four workloads' if len(D.ttft) == 4 else f'{len(D.ttft)} workloads'}, "
+           f"Abyss's difference from the best size-interval or least-work setting at the reference rate ranges from {100 * min(diffs):+.0f} to {100 * max(diffs):+.0f} points.")
+    if change:
+        _, p, m0, m1, a, b = max(change, key=lambda x: x[0])
+        out += f" Its attainment changes most on {INLINE[p]}, from {pct(a['attainment'])} at {m0}× the TTFT objective to {pct(b['attainment'])} at {m1}×."
+    return out
+
+
 def mismatch_sentence(D):
     rows = [(k, D.robust[k]["points"]) for k in MISMATCH if k in D.robust]
     if not rows:
@@ -675,7 +708,7 @@ def update_readme(D):
         "headline": headline_sentence(D),
         "low-load": low_load_sentence(D),
         "capacity": capacity_sentence(D),
-        "sensitivity": sensitivity_sentence(D),
+        "sensitivity": " ".join(x for x in [sensitivity_sentence(D), ttft_scale_sentence(D)] if x),
         "mismatch": mismatch_sentence(D),
         "structural": structural_limit(D),
         "calibration": calibration_sentence(D),
@@ -832,6 +865,29 @@ def md_sensitivity(D):
                 bold = lambda x: f"**{pct(x['attainment'])}**" if abs(x["attainment"] - top) < 1e-12 else pct(x["attainment"])
                 out.append(f"| {name if s == 0.5 else ''} | {s:g}× | {bold(pig)} | {bold(sel)} | {bold(e)} ({label(e['policy'])}) | {bold(h)} ({label(h['policy'])}) |")
         out.append("")
+    return "\n".join(out)
+
+
+def md_ttft_scale(D):
+    if not D.ttft:
+        return ""
+    out = ["The TTFT objective of every workload multiplied by " + ", ".join(str(m) for m in TTFT_SCALES[:-1]) + f" and {TTFT_SCALES[-1]}, with the TPOT objective unchanged, at 0.75× and 1× the reference rate; the rows above use 0.5× and 1×. "
+           "The client abandons a request after four times its TTFT objective, with a 30 s floor, so a looser objective also gives each request longer before it is abandoned. "
+           "The size-interval column is the best of five settings in hindsight, as above.",
+           "",
+           "| Workload | TTFT objective | Load | Abyss | Selfish twin | Best existing router | Best size-interval or least-work setting |",
+           "|---|---|---|---|---|---|---|"]
+    for p in PRESETS:
+        for m in TTFT_SCALES:
+            if m not in D.ttft.get(p, {}):
+                continue
+            for s in [0.75, 1]:
+                pig, sel, e, h = D.ttft_row(p, m, s)
+                top = max(x["attainment"] for x in [pig, sel, e, h])
+                bold = lambda x: f"**{pct(x['attainment'])}**" if abs(x["attainment"] - top) < 1e-12 else pct(x["attainment"])
+                first = s == 0.75
+                out.append(f"| {SHORT[p] if first and m == TTFT_SCALES[0] else ''} | {f'{m}×' if first else ''} | {s:g}× | {bold(pig)} | {bold(sel)} | {bold(e)} ({label(e['policy'])}) | {bold(h)} ({label(h['policy'])}) |")
+    out.append("")
     return "\n".join(out)
 
 
@@ -1095,6 +1151,7 @@ def write_evaluation(D):
         "![Sensitivity](figures/sensitivity.svg)",
         "",
         md_sensitivity(D),
+        *([ttft_scale_sentence(D), "", md_ttft_scale(D)] if D.ttft else []),
         "## Ablations",
         "",
         "![Ablations](figures/ablation.svg)",

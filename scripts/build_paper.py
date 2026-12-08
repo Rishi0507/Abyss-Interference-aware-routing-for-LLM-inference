@@ -8,7 +8,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from report import (EXISTING, HEURISTIC, INLINE, LABELS, MISMATCH, PRESETS, ROBUST_GROUPS, TARGETS, TITLES, Data, at, best, cap_text, capacity_rows,
                     capacity_sentence, fleet_text, headline_sentence, disagg_rows, disagg_sentence, hybrid_rows, hybrid_sentence, hybrid_summary, join, label, loc, low_load_sentence, mismatch_sentence, native, pct, phrase, pts_,
-                    role_shares, roles_eval, scales, scaling_sentence, sec, sensitivity_sentence, struct_other, struct_rows, structural_limit, structural_sentence, tuned_counts)
+                    role_shares, roles_eval, scales, scaling_sentence, sec, sensitivity_sentence, struct_other, struct_rows, structural_limit, structural_sentence, tuned_counts,
+                    SHORT, TTFT_SCALES, ttft_scale_sentence)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paper")
@@ -93,7 +94,24 @@ def words(n):
     return {0: "none", 1: "one", 2: "two", 3: "three", 4: "four"}.get(n, str(n))
 
 
+def ttft_rows(D):
+    rows = []
+    for p in PRESETS:
+        for mult in TTFT_SCALES:
+            if mult not in D.ttft.get(p, {}):
+                continue
+            for sc in [0.75, 1]:
+                pig, _, e, h = D.ttft_row(p, mult, sc)
+                top = max(x["attainment"] for x in [pig, e, h])
+                cell = lambda x: f"<b>{pct(x['attainment'])}</b>" if abs(x["attainment"] - top) < 1e-12 else pct(x["attainment"])
+                rows.append([html.escape(SHORT[p]) if sc == 0.75 and mult == TTFT_SCALES[0] else "", f"{mult}×" if sc == 0.75 else "", f"{sc:g}×", cell(pig),
+                             f"{cell(e)} ({html.escape(label(e['policy']))})", f"{cell(h)} ({html.escape(label(h['policy']))})"])
+    return rows
+
+
 def build(D):
+    if D.ttft and "ttft-scale" not in TABS:
+        TABS.insert(TABS.index("capacity") + 1, "ttft-scale")
     heads = {p: D.headline(p) for p in PRESETS if p in D.tuned and p in D.main}
     pig_vals = [h["abyss"]["attainment"] for h in heads.values()]
     ex_vals = [h["existing"]["attainment"] for h in heads.values()]
@@ -235,6 +253,13 @@ def build(D):
         A("<h3>6.3 Sensitivity to the objectives</h3>")
         A(f"<p>The objectives decide how much a long prefill step costs. One step carrying an 8k-token chunk of Llama 3.1 70B takes about 0.6 s on four H100s, enough to push a response of a few tokens past an 80 ms mean TPOT on its own. We reran both production traces with looser TPOT and TTFT objectives and with the TPOT objective applied only to responses of at least 16 tokens ({F('sensitivity')}); the size-interval column takes the best of five settings in hindsight. {sensitivity_sentence(D)}</p>")
         A(fig("sensitivity", "Attainment at the reference rate under different latency objectives. The heuristic bar is the best of five size-interval and least-work settings in hindsight.", wide=True))
+        if D.ttft:
+            trows = ttft_rows(D)
+            A(f"<p>We also multiplied the TTFT objective of every workload by {', '.join(str(m) for m in TTFT_SCALES[1:-1])} and {TTFT_SCALES[-1]}, keeping the TPOT objective ({T('ttft-scale')}). {ttft_scale_sentence(D)}</p>")
+            A(tab("ttft-scale", "Attainment with the TTFT objective multiplied by the given factor and the TPOT objective unchanged, at 0.75× and 1× the reference rate; the objective variants of " + F("sensitivity") + " were run at 0.5× and 1×. "
+                  "The client abandons a request after four times its TTFT objective, with a 30 s floor, so a looser objective also lengthens the time before a request is abandoned. "
+                  "Size-interval is the best of five size-interval and least-work settings in hindsight.",
+                  table(["Workload", "TTFT objective", "Load", "Abyss", "Best existing router", "Best size-interval or least work"], trows), wide=True))
 
     A("<h3>6.4 Ablations</h3>")
     if abl:
