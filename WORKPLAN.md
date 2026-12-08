@@ -191,8 +191,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | B3 | Kernel-shape variants | Rishi | Vidhi | B1 | `truth-kernels` | Merged | #32 |
 | B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | Merged | #35 |
 | I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Merged | #36 |
-| I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | In review | #37 |
-| I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Blocked | |
+| I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | Merged | #37 |
+| I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Ready | |
 | I4 | Final check | Vidhi | none | I3 | none | Blocked | |
 | I5 | Wrap-up | Rishi | none | I4 | `main` | Blocked | |
 
