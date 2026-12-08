@@ -192,8 +192,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | B4 | Structural run script | Rishi | Vidhi | B2, B3 | `truth-runs` | Merged | #35 |
 | I1 | Full results rerun | Rishi | Vidhi | A4, B4 | `rerun` | Merged | #36 |
 | I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | Merged | #37 |
-| I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | In review | |
-| I4 | Final check | Vidhi | none | I3 | none | Blocked | |
+| I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Merged | #38 |
+| I4 | Final check | Vidhi | none | I3 | none | Ready | |
 | I5 | Wrap-up | Rishi | none | I4 | `main` | Blocked | |
 
 ## 7. Rules for every step
