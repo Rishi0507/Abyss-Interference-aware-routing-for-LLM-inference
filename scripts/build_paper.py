@@ -160,7 +160,7 @@ def build(D):
       "We present Abyss, a router that prices these externalities for every request. Abyss keeps a twin of each replica's scheduler, paged KV memory and prefix cache, synchronized and speed-calibrated from the token streams the router already proxies, and charges each candidate placement the request's own probability of missing its latency objectives, plus the change in the miss probabilities of co-located requests estimated from two counterfactual rollouts, plus the expected cost of rebuilding evicted cache blocks. "
       f"In a simulator that replays public production traces from the Kimi service and synthetic agent workloads, with baseline parameters tuned on held-out trace windows, Abyss meets both latency objectives for {pct(min(pig_vals), 0)} to {pct(max(pig_vals), 0)} of requests at the reference load, against {pct(min(ex_vals), 0)} to {pct(max(ex_vals), 0)} for the best existing router. "
       + heur_abs + hy_abs +
-      f"With spare capacity the fixed cutoff is a handicap, and at {low:g}x load Abyss reaches {pct(min(low_pig), 0)} to {pct(max(low_pig), 0)} against {pct(min(low_heur), 0)} to {pct(max(low_heur), 0)} for the heuristic with default parameters. "
+      f"With spare capacity the fixed cutoff is a handicap, and at {low:g}× load Abyss reaches {pct(min(low_pig), 0)} to {pct(max(low_pig), 0)} against {pct(min(low_heur), 0)} to {pct(max(low_heur), 0)} for the heuristic with default parameters. "
       f"The margins depend on the latency objectives, and when the replica model errs in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace falls from {pct(base_pig, 0)} to as low as {pct(min(mm_pig), 0)}. "
       "All results are from simulation; we release the gateway, the simulator and a calibration tool so they can be checked on GPUs.")
     A("</p></section>")
@@ -243,7 +243,7 @@ def build(D):
         for name, pts, sc in [("the coding agent sessions", ag, 0.5), ("the coding agent sessions", ag, 0.75), ("the conversation trace", abl, 1)]:
             a, b = at(pts, "abyss", sc), at(pts, "abyss-no-cache", sc)
             if a and b:
-                cache_bits.append(f"{100 * (a['attainment'] - b['attainment']):+.1f} points on {name} at {sc:g}x load")
+                cache_bits.append(f"{100 * (a['attainment'] - b['attainment']):+.1f} points on {name} at {sc:g}× load")
         orc = [abs(at(pts, "abyss-oracle", sc)["attainment"] - at(pts, "abyss", sc)["attainment"]) for pts in [abl, ag] for sc in scales(pts) if at(pts, "abyss-oracle", sc)]
         lb, sh = at(abl, "abyss-late-binding", 1), at(abl, "abyss-shed", 1)
         A(f"<p>Removing the interference term reduces attainment on the conversation trace at the reference rate from {pct(abl_full)} to {pct(abl_noint)}, and keeping only the request's own cost gives {pct(abl_self)} ({F('ablation')}). The cache term's effect is {'; '.join(cache_bits)}: it helps where prefix reuse is highest and is otherwise within noise. "
@@ -262,7 +262,7 @@ def build(D):
                 for s in [0.75, 1]:
                     cells += [pct(at(pts, "abyss", s)["attainment"]), pct(best(pts, s, EXISTING)["attainment"]), pct(D.robust_heuristic(pts, s)["attainment"])]
                 rrows.append(cells)
-        A(tab("robust", "Conversation trace under different engine settings, uniform speed errors and model errors that affect prefill and decode differently. Existing is the strongest of llm-d predicted latency, llm-d, Dynamo and Preble-style; heuristic is the best of size-interval (default and tuned) and least work.", table(["Condition", "Abyss 0.75x", "Existing 0.75x", "Heuristic 0.75x", "Abyss 1x", "Existing 1x", "Heuristic 1x"], rrows), wide=True))
+        A(tab("robust", "Conversation trace under different engine settings, uniform speed errors and model errors that affect prefill and decode differently. Existing is the strongest of llm-d predicted latency, llm-d, Dynamo and Preble-style; heuristic is the best of size-interval (default and tuned) and least work.", table(["Condition", "Abyss 0.75×", "Existing 0.75×", "Heuristic 0.75×", "Abyss 1×", "Existing 1×", "Heuristic 1×"], rrows), wide=True))
         uni = [k for _, rows in ROBUST_GROUPS[:2] for k, _ in rows if k in D.robust]
         pv = [at(D.robust[k]["points"], "abyss", s)["attainment"] for k in uni for s in [0.75, 1]]
         A(f"<p>{T('robust')} and {F('robustness')} rerun the conversation trace with vLLM's long-prefill cap, a smaller step budget, replicas uniformly slower or faster than Abyss's model, a wider spread of hidden per-replica speed, and five model errors that change the efficiency of matrix multiplies, attention or memory bandwidth on the real replicas only. Under the engine and uniform-speed conditions Abyss's attainment ranges from {pct(min(pv))} to {pct(max(pv))}.{calib_sentence(D)} {mismatch_sentence(D)}</p>")
@@ -276,7 +276,7 @@ def build(D):
                     cells += [pct(at(pts, "abyss", s)["attainment"]), "" if pts is base else pct(struct_other(D, pts, s)["attainment"])]
                 a = at(pts, "abyss", 1)
                 srows.append(cells + [pct(a["pred_error_p50"], 0), pct(a["tpot_pred_error_p50"], 0)])
-            A(tab("structural", "Conversation trace with structural differences between Abyss's model and the replicas, applied to the replicas only. Best other is the strongest existing router or heuristic of " + T("robust") + ". The exact-model row comes from the main results, which have no tuned size-interval run, so it has no best other. The error columns give the median relative error of Abyss's TTFT and TPOT predictions at 1x.", table(["Condition", "Abyss 0.75x", "Best other 0.75x", "Abyss 1x", "Best other 1x", "TTFT error 1x", "TPOT error 1x"], srows), wide=True))
+            A(tab("structural", "Conversation trace with structural differences between Abyss's model and the replicas, applied to the replicas only. Best other is the strongest existing router or heuristic of " + T("robust") + ". The exact-model row comes from the main results, which have no tuned size-interval run, so it has no best other. The error columns give the median relative error of Abyss's TTFT and TPOT predictions at 1×.", table(["Condition", "Abyss 0.75×", "Best other 0.75×", "Abyss 1×", "Best other 1×", "TTFT error 1×", "TPOT error 1×"], srows), wide=True))
             A(f"<p>{T('structural')} keeps Abyss's model unchanged and changes the replicas' structure: a step budget of 2048 tokens and 128 sequences that the router does not know (Abyss assumes 8192 and 256), "
               "prefill-only and decode-only steps as vLLM scheduled before chunked prefill, step time equal to compute plus memory time where the model takes the larger of the two, "
               f"and decode-only batches padded to CUDA graph sizes of 1, 2, 4 and multiples of 8 up to 512, a simplification of vLLM's default capture sizes. {structural_sentence(D)}</p>")

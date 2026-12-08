@@ -664,7 +664,7 @@ def structural_limit(D):
     return ("Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: "
             "a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, "
             f"decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by {signed(min(dv), 1)} to {signed(max(dv), 1)} points. "
-            "Other differences from a real engine, such as swap-based preemption, remain untested.")
+            "Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.")
 
 
 def update_readme(D):
