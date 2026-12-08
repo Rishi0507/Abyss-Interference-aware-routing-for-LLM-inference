@@ -34,6 +34,7 @@ type fleetFlags struct {
 	replicas *int
 	ttftBase *float64
 	ttftPerK *float64
+	ttftMul  *float64
 	tpot     *float64
 	seed     *uint64
 	calib    *string
@@ -84,6 +85,7 @@ func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 		replicas: fs.Int("replicas", 0, "override: replica count"),
 		ttftBase: fs.Float64("slo-ttft", 0, "override: TTFT SLO base in seconds"),
 		ttftPerK: fs.Float64("slo-ttft-per-k", -1, "override: TTFT SLO allowance per 1k prompt tokens"),
+		ttftMul:  fs.Float64("slo-ttft-scale", 1, "multiplier on the TTFT SLO base and per-1k allowance; the client timeout, 4x the TTFT SLO, grows with it"),
 		tpot:     fs.Float64("slo-tpot", 0, "override: TPOT SLO in seconds"),
 		seed:     fs.Uint64("seed", 0, "override: random seed"),
 		calib:    fs.String("calibration", "", "apply a 'abyss calibrate' result to every replica"),
@@ -155,6 +157,10 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	}
 	if *f.ttftPerK >= 0 {
 		p.Cluster.SLO.TTFTPerK = *f.ttftPerK
+	}
+	if *f.ttftMul > 0 && *f.ttftMul != 1 {
+		p.Cluster.SLO.TTFTBase *= *f.ttftMul
+		p.Cluster.SLO.TTFTPerK *= *f.ttftMul
 	}
 	if *f.tpot > 0 {
 		p.Cluster.SLO.TPOT = *f.tpot
