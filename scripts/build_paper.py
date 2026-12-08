@@ -6,6 +6,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from report import KV_INTRO, has_kv, kv_sentence
 from report import (EXISTING, HEURISTIC, INLINE, LABELS, MISMATCH, PRESETS, ROBUST_GROUPS, TARGETS, TITLES, Data, at, best, cap_text, capacity_rows,
                     capacity_sentence, fleet_text, headline_sentence, disagg_rows, disagg_sentence, hybrid_rows, hybrid_sentence, hybrid_summary, join, label, loc, low_load_sentence, mismatch_sentence, native, pct, phrase, pts_,
                     role_shares, roles_eval, scales, scaling_sentence, sec, sensitivity_sentence, struct_other, struct_rows, structural_limit, structural_sentence, tuned_counts)
@@ -326,14 +327,20 @@ def build(D):
     if D.disagg:
         A("<h3>6.10 Comparison with disaggregated serving</h3>")
         drows = []
+        kv = has_kv(D)
         for r in disagg_rows(D, 1):
-            vals = [r["abyss"], r["pool_tuned"], r["sita_tuned"], r["disagg"], r["disagg_tuned"]]
+            vals = [r["abyss"], r["pool_tuned"], r["sita_tuned"], r["disagg"], r["disagg_tuned"]] + ([r["kv"]] if kv and r["kv"] else [])
             top = max(v["attainment"] for v in vals)
-            drows.append([TITLES[r["preset"]]] + [f"<b>{pct(v['attainment'])}</b>" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals] + [f"{r['p']} of {r['n']}"])
-        A(tab("disagg", "Held-out attainment at the reference rate against disaggregated prefill and decode. The pool columns use the cutoff tuned for the size-interval heuristic; the disaggregated split is the default of half the replicas on prefill, or the split tuned on the tuning window.", table(["Workload", "Abyss", "Abyss in pools, tuned cutoff", "Size-interval, tuned", "Disaggregated, half prefill", "Disaggregated, tuned", "Prefill replicas, tuned"], drows), wide=True))
+            cells = [f"<b>{pct(v['attainment'])}</b>" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
+            drows.append([TITLES[r["preset"]]] + cells[:5] + [f"{r['p']} of {r['n']}"] + (([cells[5], html.escape(r["kv_spec"])] if r["kv"] else ["n/a", "n/a"]) if kv else []))
+        dheads = ["Workload", "Abyss", "Abyss in pools, tuned cutoff", "Size-interval, tuned", "Disaggregated, half prefill", "Disaggregated, tuned", "Prefill replicas, tuned"] + (["Disaggregated, cache-aware, tuned", "Cache-aware setting"] if kv else [])
+        A(tab("disagg", "Held-out attainment at the reference rate against disaggregated prefill and decode. The pool columns use the cutoff tuned for the size-interval heuristic; the disaggregated split is the default of half the replicas on prefill, or the split tuned on the tuning window."
+              + (" The cache-aware variant places prefills by cache match and load; its pool size and cache weight w were tuned together." if kv else ""), table(dheads, drows), wide=True))
         A(f"<p>Disaggregation runs prefill and decode on separate replicas, so a decode never shares a step with a long prefill {cite('distserve', 'splitwise')}. Our baseline puts the replicas with the fastest prefill in the prefill pool and routes prefills by least outstanding work with prefix-cache credit. "
           f"After prefill, the full prompt's KV cache moves to the decode replica with the fewest KV tokens in use among those with room for it, at 50 GB/s per GPU plus an assumed 1 ms latency, and TTFT is recorded when the decode replica receives it. "
           f"The number of prefill replicas is tuned on the tuning window like the other baselines ({T('disagg')}). {disagg_sentence(D)}</p>")
+        if kv:
+            A(f"<p>{KV_INTRO} {kv_sentence(D)}</p>")
 
     A("<h2>7 Related work</h2>")
     A(f"<p>Prefix-aware routing in production combines cache affinity with load signals {cite('llmdprefix', 'dynamo')}. Preble balances prefix reuse against load with an exploit-or-explore rule and accounts for eviction cost {cite('preble')}; DualMap maps prefixes to two candidate instances and chooses between them {cite('dualmap')}; CacheRoute plans a periodic routing table that balances affinity against expected load {cite('cacheroute')}. Astrolabe and Lodestar use predicted or learned performance to guide dispatch {cite('astrolabe', 'lodestar')}, and llm-d's predicted-latency scheduler picks the best-fitting replica by predicted headroom {cite('llmdpred')}. These systems optimize for the incoming request or for aggregate balance; Abyss prices the per-request externality on co-located requests. Llumnix migrates requests after placement {cite('llumnix')}, which is complementary. Disaggregation removes prefill and decode interference by construction {cite('distserve', 'splitwise')}, at the cost of transferring KV state; Abyss reduces interference within colocated fleets{', and Section 6.10 compares the two in simulation' if D.disagg else ''}. Vidur simulates single-replica serving for configuration search {cite('vidur')}; Abyss's simulator models fleets and routing. Load balancing theory offers power-of-two choices {cite('p2c')}, bounded-load hashing {cite('chwbl')} and size-based assignment {cite('sita')}, the last of which is a strong baseline here, and congestion games supply the marginal-cost principle {cite('pigou1920', 'beckmann', 'roughgarden')}; a recent study applies price-of-anarchy analysis to disaggregated inference {cite('poa')}.</p>")

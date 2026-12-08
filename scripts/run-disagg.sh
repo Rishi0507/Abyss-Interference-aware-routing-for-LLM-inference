@@ -7,8 +7,9 @@ for preset in ${PRESETS:-conversation-70b toolagent-70b agent-8b mixed-hetero}; 
   sita=$(python scripts/tuned-choice.py "$preset" sita)
   pooled=$(echo "$sita" | sed 's/^sita/abyss-pool/')
   disagg=$(python scripts/tuned-choice.py "$preset" disagg)
+  disaggkv=$(python scripts/tuned-choice.py "$preset" disagg-kv)
   $BIN bench --preset "$preset" --seed-list 1,2 --scales 0.75,1 --timeline=false --parallel "$PAR" \
-    --policies "abyss,$pooled,$sita,disagg,$disagg" --out "results/disagg/$preset.json"
+    --policies "abyss,$pooled,$sita,disagg,$disagg,$disaggkv" --out "results/disagg/$preset.json"
 done
 disagg=$(python scripts/tuned-choice.py conversation-70b disagg)
 for gbps in 12.5 50 450; do
