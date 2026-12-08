@@ -194,7 +194,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | I2 | Disaggregation write-up | Vidhi | Rishi | I1 | `writeup-disagg` | Merged | #37 |
 | I3 | Structural write-up, limitations, README | Rishi | Vidhi | I2 | `writeup-structural` | Merged | #38 |
 | I4 | Final check | Vidhi | none | I3 | none | Done | |
-| I5 | Wrap-up | Rishi | none | I4 | `main` | Ready | |
+| I5 | Wrap-up | Rishi | none | I4 | `main` | Done | |
 
 ## 7. Rules for every step
 
