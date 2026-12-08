@@ -91,6 +91,8 @@ SENSITIVITY = [
     ("tpot-min-16", "TPOT objective only for responses of 16 tokens or more"),
 ]
 SENS_PRESETS = ["conversation-70b", "toolagent-70b"]
+TRANSFER = [("12.5", "100 Gb/s network"), ("50", "400 Gb/s per GPU, the default"), ("450", "NVLink inside one node")]
+STAGES = [("prefill", "Arrival to end of prefill"), ("kv_transfer", "KV transfer"), ("decode_wait", "Wait for a decode slot")]
 TARGETS = [0.8, 0.7]
 
 
@@ -230,6 +232,8 @@ class Data:
             if exists(os.path.join("scaling", f"replicas-{n}.json")):
                 self.scaling[n] = load(os.path.join("scaling", f"replicas-{n}.json"))
         self.hybrid = {p: load(os.path.join("hybrid", p + ".json")) for p in PRESETS if exists(os.path.join("hybrid", p + ".json"))}
+        self.disagg = {p: load(os.path.join("disagg", p + ".json")) for p in PRESETS if exists(os.path.join("disagg", p + ".json"))}
+        self.transfer = {g: load(os.path.join("disagg", f"transfer-{g}.json")) for g, _ in TRANSFER if exists(os.path.join("disagg", f"transfer-{g}.json"))}
         self.micro = load("microbench.json") if exists("microbench.json") else None
         cal = sorted(os.listdir(os.path.join(RES, "calibration"))) if os.path.isdir(os.path.join(RES, "calibration")) else []
         self.calib = load(os.path.join("calibration", cal[0])) if cal else None
@@ -445,6 +449,100 @@ def md_hybrid(D):
             top = max(v["attainment"] for v in vals)
             cells = [f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
             out.append(f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells) + " |")
+    return "\n".join(out)
+
+
+def disagg_rows(D, s):
+    out = []
+    for p in PRESETS:
+        if p not in D.disagg:
+            continue
+        d = D.disagg[p]
+        pts = d["points"]
+        sita = D.choice(p, "sita") or "sita"
+        tuned = D.choice(p, "disagg") or "disagg"
+        n = len(d["fleet"])
+        out.append({"preset": p, "abyss": at(pts, "abyss", s), "pool_tuned": at(pts, sita.replace("sita", "abyss-pool", 1), s), "sita_tuned": at(pts, sita, s),
+                    "disagg": at(pts, "disagg", s), "disagg_tuned": at(pts, tuned, s), "tuned": tuned, "n": n,
+                    "p": int(tuned.split(":")[1]) if ":" in tuned else max(1, round(n / 2)), "p_default": max(1, round(n / 2))})
+    return out
+
+
+def disagg_split(d, policy, s, stage, q):
+    xs = [r["result"]["summary"]["ttft_split"][stage][q] for r in d["runs"]
+          if r["policy"] == policy and abs(r["scale"] - s) < 1e-9 and r.get("result") and r["result"]["summary"].get("ttft_split")]
+    return sum(xs) / len(xs) if xs else None
+
+
+def disagg_sentence(D):
+    if not D.disagg:
+        return ""
+    ss = scales(next(iter(D.disagg.values()))["points"])
+    ref = min(ss, key=lambda s: abs(s - 1))
+    low = min(ss)
+    wins = []
+    for s in ss:
+        for r in disagg_rows(D, s):
+            dis = max(r["disagg"]["attainment"], r["disagg_tuned"]["attainment"])
+            other = max(r["abyss"], r["pool_tuned"], r["sita_tuned"], key=lambda x: x["attainment"])
+            if dis > other["attainment"] + 0.005:
+                wins.append(f"{INLINE[r['preset']]} at {s:g}× load")
+    rows = disagg_rows(D, ref)
+    dis = [max(r["disagg"]["attainment"], r["disagg_tuned"]["attainment"]) for r in rows]
+    ab = [r["abyss"]["attainment"] for r in rows]
+    lows = [(max(r["disagg"]["attainment"], r["disagg_tuned"]["attainment"]), r["preset"]) for r in disagg_rows(D, low)]
+    top, top_p = max(lows)
+    out = (f"At the reference rate, the better of the default and tuned split meets both objectives for {pct(min(dis))} to {pct(max(dis))} of requests, "
+           f"against {pct(min(ab))} to {pct(max(ab))} for Abyss. At {low:g}× load it reaches at most {pct(top)}, on {INLINE[top_p]}. ")
+    out += f"Disaggregation leads on {join(wins)}. " if wins else "Disaggregation leads on no workload at either load. "
+    pre = [disagg_split(D.disagg[r["preset"]], r["tuned"], ref, "prefill", "p50") for r in rows]
+    tr = [disagg_split(D.disagg[r["preset"]], r["tuned"], ref, "kv_transfer", "p50") for r in rows]
+    tos = [r["disagg_tuned"]["timed_out"] for r in rows]
+    if all(x is not None for x in pre + tr):
+        out += (f"With the tuned split at the reference rate, {pct(min(tos), 0)} to {pct(max(tos), 0)} of requests are abandoned before their first token. "
+                f"Among completed requests, most of the time to first token passes before prefill completes: the median time from arrival to the end of prefill is {sec(min(pre))} to {sec(max(pre))} across workloads, "
+                f"while the median KV transfer takes {sec(min(tr))} to {sec(max(tr))}.")
+    if D.transfer:
+        vals = [at(D.transfer[g]["points"], next(iter(D.transfer.values()))["points"][0]["policy"], 1)["attainment"] for g, _ in TRANSFER if g in D.transfer]
+        out += (f" On {INLINE['conversation-70b']}, the tuned split meets both objectives for {join([pct(v) for v in vals])} of requests at "
+                f"{join([g for g, _ in TRANSFER if g in D.transfer])} GB/s per GPU, so transfer bandwidth changes attainment by {'less than one point' if max(vals) - min(vals) < 0.01 else pts_(max(vals) - min(vals)) + ' points or less'}.")
+    return out
+
+
+def md_disagg(D):
+    out = ["| Workload | Load | Abyss | Abyss in pools, tuned cutoff | Size-interval, tuned | Disaggregated, half prefill | Disaggregated, tuned | Prefill replicas, tuned |", "|---|---|---|---|---|---|---|---|"]
+    for s in scales(next(iter(D.disagg.values()))["points"]):
+        for r in disagg_rows(D, s):
+            vals = [r["abyss"], r["pool_tuned"], r["sita_tuned"], r["disagg"], r["disagg_tuned"]]
+            top = max(v["attainment"] for v in vals)
+            cells = [f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
+            out.append(f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells) + f" | {r['p']} of {r['n']} |")
+    return "\n".join(out)
+
+
+def md_transfer(D):
+    out = ["| KV transfer bandwidth per GPU | Represents | Attainment | Median TTFT | Median KV transfer |", "|---|---|---|---|---|"]
+    for g, what in TRANSFER:
+        if g not in D.transfer:
+            continue
+        d = D.transfer[g]
+        pt = d["points"][0]
+        out.append(f"| {g} GB/s | {what} | {pct(pt['attainment'])} | {sec(pt['ttft_p50'])} | {sec(disagg_split(d, pt['policy'], pt['scale'], 'kv_transfer', 'p50'))} |")
+    return "\n".join(out)
+
+
+def md_stages(D):
+    ss = scales(next(iter(D.disagg.values()))["points"])
+    ref = min(ss, key=lambda s: abs(s - 1))
+    out = ["| Workload | Prefill replicas | Abandoned | " + " | ".join(f"{name}, median | {name}, p90" for _, name in STAGES) + " |", "|---|---|---|" + "---|" * (2 * len(STAGES))]
+    for r in disagg_rows(D, ref):
+        d = D.disagg[r["preset"]]
+        cells = []
+        for k, _ in STAGES:
+            for q in ["p50", "p90"]:
+                v = disagg_split(d, r["tuned"], ref, k, q)
+                cells.append(sec(v) if v is not None else "")
+        out.append(f"| {SHORT[r['preset']]} | {r['p']} of {r['n']} | {pct(r['disagg_tuned']['timed_out'])} | " + " | ".join(cells) + " |")
     return "\n".join(out)
 
 
@@ -895,6 +993,27 @@ def write_evaluation(D):
         hybrid_sentence(D),
         "",
         md_hybrid(D) if D.hybrid else "",
+        "",
+        "## Comparison with disaggregated serving",
+        "",
+        "In a disaggregated deployment, some replicas run only prefill and the rest run only decode, so a decode never shares a step with a long prefill. The baseline puts the replicas with the fastest prefill in the prefill pool. "
+        "A request is prefilled on the prefill replica with the least outstanding prefill work, with credit for prefix-cache hits. Its KV cache then moves to the decode replica with the fewest KV tokens in use among those with room for it; "
+        "requests that fit nowhere wait in a queue. The transfer starts when prefill completes and takes the prompt's KV bytes per GPU divided by the bandwidth per GPU, plus a fixed latency. "
+        "The bandwidth is 50 GB/s per GPU, one 400 Gb/s network adapter per GPU as in a DGX H100 node; the 1 ms latency is an assumption. The full prompt moves, with no prefix reuse on the decode side. "
+        "TTFT is recorded when the decode replica receives the KV cache, since the client streams from the decode replica. The number of prefill replicas was tuned on the tuning window over every split from 1 to n - 1, "
+        "and all policies were evaluated on the same two held-out windows as above. The Abyss in pools and size-interval columns use the cutoff tuned for the size-interval heuristic.",
+        "",
+        disagg_sentence(D),
+        "",
+        md_disagg(D) if D.disagg else "",
+        "",
+        "Bandwidth sweep with the tuned split on the conversation trace at the reference rate:",
+        "",
+        md_transfer(D) if D.transfer else "",
+        "",
+        "Time to first token of the tuned split at the reference rate, by stage. Stage times cover completed requests only; the abandoned column counts requests the client gave up on before their first token. Each value is the mean over the two held-out windows:",
+        "",
+        md_stages(D) if D.disagg else "",
         "",
         "## Sensitivity to the latency objectives",
         "",
