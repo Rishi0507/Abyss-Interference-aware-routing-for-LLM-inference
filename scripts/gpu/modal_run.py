@@ -15,7 +15,8 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("curl", "procps", "make")
     .run_commands("curl -fsSL https://go.dev/dl/go1.22.12.linux-amd64.tar.gz | tar -C /usr/local -xz")
-    .pip_install("vllm==0.10.1.1")
+    # deps as of the vllm release; newer transformers breaks it
+    .run_commands("pip install uv && uv pip install --system --exclude-newer 2025-09-01T00:00:00Z vllm==0.10.1.1")
     .env({"PATH": "/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin", "HF_HOME": "/root/.cache/huggingface"})
     .add_local_dir(ROOT, REPO, copy=True, ignore=[".git", "web/node_modules", "**/*.exe", "results", "**/__pycache__"])
     .run_commands(f"cd {REPO} && make build && sh scripts/fetch-traces.sh")
