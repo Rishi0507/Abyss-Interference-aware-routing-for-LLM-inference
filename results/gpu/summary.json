@@ -1,0 +1,74 @@
+{
+ "1.0": {
+  "runs": [
+   {
+    "policy": "abyss",
+    "attainment": 0.8737142857142857,
+    "sim": 0.8697142857142857,
+    "ttft_p50": 0.361768303,
+    "ttft_p99": 8.548263608479997,
+    "tpot_p50": 0.013638635590408114,
+    "tpot_p99": 0.2659133786099994,
+    "requests": 1750,
+    "abandoned": 0,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": 0.1484675032713429,
+    "tpot_pred_error": 0.31110983170373363
+   },
+   {
+    "policy": "llm-d-predicted",
+    "attainment": 0.696,
+    "sim": 0.7457142857142857,
+    "ttft_p50": 0.632316263,
+    "ttft_p99": 7.209733375759998,
+    "tpot_p50": 0.035133479795301875,
+    "tpot_p99": 0.2673760983773076,
+    "requests": 1750,
+    "abandoned": 0,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": 0.23419108265219002,
+    "tpot_pred_error": 0.330844284155575
+   }
+  ],
+  "sim_mean_abs_diff": 0.026857142857142857,
+  "sim_rank_correlation": null
+ },
+ "2.0": {
+  "runs": [
+   {
+    "policy": "abyss",
+    "attainment": 0.7857142857142857,
+    "sim": 0.7525714285714286,
+    "ttft_p50": 0.455778265,
+    "ttft_p99": 28.823473252859994,
+    "tpot_p50": 0.030880521160817968,
+    "tpot_p99": 0.2878909538155766,
+    "requests": 1750,
+    "abandoned": 83,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": 0.24499762054298205,
+    "tpot_pred_error": 0.2156965516974248
+   },
+   {
+    "policy": "llm-d-predicted",
+    "attainment": 0.09714285714285714,
+    "sim": 0.18914285714285714,
+    "ttft_p50": 1.369718195,
+    "ttft_p99": 29.397730791820003,
+    "tpot_p50": 0.1096542167142857,
+    "tpot_p99": 0.34339815745987007,
+    "requests": 1750,
+    "abandoned": 41,
+    "failed": 1,
+    "rejected": 0,
+    "ttft_pred_error": 0.27037540437266705,
+    "tpot_pred_error": 0.3914863237041097
+   }
+  ],
+  "sim_mean_abs_diff": 0.06257142857142857,
+  "sim_rank_correlation": null
+ }
+}
