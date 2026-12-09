@@ -1,0 +1,403 @@
+# Abyss Work Plan, Phase 3: Rishi and Vidhi
+
+This plan covers the work left before the POMACS submission: two fixes, a full rerun, three GPU runs, and the paper update. Phase 1 and Phase 2 (disaggregation baseline, structural model error, write-ups) are merged; the earlier plan is in the history at `7412a9c^`.
+
+## Contents
+
+1. [Instructions for Claude](#1-instructions-for-claude)
+2. [Current state](#2-current-state)
+3. [GPU results so far](#3-gpu-results-so-far)
+4. [Goals and non-goals](#4-goals-and-non-goals)
+5. [Ownership](#5-ownership)
+6. [Work flow](#6-work-flow)
+7. [Status](#7-status)
+8. [Rules for every step](#8-rules-for-every-step)
+9. [Phase 3: Fixes](#9-phase-3-fixes)
+10. [Phase 4: Rerun and GPU runs](#10-phase-4-rerun-and-gpu-runs)
+11. [Phase 5: Paper and submission](#11-phase-5-paper-and-submission)
+12. [GPU budget](#12-gpu-budget)
+13. [Decision log](#13-decision-log)
+
+## 1. Instructions for Claude
+
+Each person runs Claude Code in their own clone. Claude follows these rules in every session that touches this repository.
+
+### 1.1 At session start
+
+1. Read the [Status](#7-status) table.
+2. If you don't know whether the user is Rishi or Vidhi, ask once.
+3. Tell the user which steps they own that are ready (all dependencies `Merged` or `Done`), and which of their steps wait on the other person.
+4. Don't start a step owned by the other person. If the user asks for one, say who owns it and ask them to confirm a change of owner first.
+
+### 1.2 Handoff events
+
+| Event | Next owner |
+|---|---|
+| Author opens the PR for a step | The reviewer named in the Status table |
+| Reviewer requests changes | The author |
+| Reviewer approves and merges | The owner of each step this merge unblocks |
+| A step without a PR finishes (GPU run, rerun, submission) | The owner of the next step in the flow |
+
+### 1.3 Handoff message format
+
+At each event, Claude updates the step's row in the Status table (in the same PR when one exists), then prints this block as the last thing in its reply:
+
+```text
+==================== HANDOFF ====================
+Done:        <step id> <step name> (<PR #n opened | PR #n merged | finished>)
+Next owner:  <Rishi | Vidhi>
+Next step:   <step id> <step name>
+Action:      <one line, e.g. "Review PR #42" or "Pull main, branch abyss-objective, start C1">
+Unblocked:   <step ids now ready, or "none">
+Still open:  <your own ready steps you can continue with, or "none">
+=================================================
+```
+
+### 1.4 Commit and PR rules for Claude
+
+- Never add `Co-Authored-By: Claude`, "Generated with Claude Code", or any Claude or AI credit to commits, PR titles, PR bodies, comments or docs.
+- Never include Claude session links anywhere.
+- No em dashes or en dashes in code, comments, commit messages, PR text or docs.
+- Go and TypeScript code carries no comments, or very short ones where a reader would otherwise misread the code.
+- Commit and push only when the user asks.
+
+## 2. Current state
+
+Checked on 2026-12-09.
+
+| Item | State |
+|---|---|
+| `main` | `67cb9da`, PR #40 merged. CI green |
+| Merged since Phase 2 | #39 objective sensitivity on all four workloads (`--slo-ttft-scale`), #40 cache-aware disaggregated baseline (`disagg-kv:P,w`) |
+| Results in `results/` | From the 2026-12-02 rerun. They do not yet include the `ttft-scale` sensitivity files or tuned `disagg-kv` |
+| GPU | First run done on Modal (section 3). Results on branch `gpu-run-1` (G0) |
+| Known weakness | Abyss loses attainment as the TTFT objective loosens on agent-8b (C1) |
+| Baseline gap | llm-d changed its default router in August 2026 ("sticky until saturated"); we implement only the older weighted blend (C2) |
+| Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
+
+## 3. GPU results so far
+
+Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Mooncake conversation trace, one 10-minute window at 1× and 5 minutes at 2×, objectives TTFT 0.4 s + 0.06 s per 1k prompt tokens and TPOT 70 ms. Modal assigned H200 GPUs for a request of `H100` (vLLM reported 109.5 GiB of KV memory and 897,152 KV tokens per server).
+
+### 3.1 Checks
+
+| Check | Result |
+|---|---|
+| Dry run against emulated servers (laptop) | 8 policy runs, 0 failed requests |
+| Smoke test, 1 GPU | Pipeline ran end to end after pinning the image's packages (G0) |
+| Calibration, 4 servers | Fitted model median error 1.0%, 2.0%, 4.0%, 2.0% (default model 24% to 28%) |
+
+### 3.2 Attainment (share of requests meeting both objectives)
+
+| Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1× | Abyss | 87.4% | 87.0% | +0.4 | 362 ms | 8.5 s | 13.6 ms | 266 ms | 0 | 0 |
+| 1× | llm-d predicted latency | 69.6% | 74.6% | -5.0 | 632 ms | 7.2 s | 35.1 ms | 267 ms | 0 | 0 |
+| 2× | Abyss | 78.6% | 75.3% | +3.3 | 456 ms | 28.8 s | 30.9 ms | 288 ms | 83 | 0 |
+| 2× | llm-d predicted latency | 9.7% | 18.9% | -9.2 | 1370 ms | 29.4 s | 109.7 ms | 343 ms | 41 | 1 |
+
+- Abyss leads by 17.8 points at 1× and 68.9 points at 2×.
+- The simulator's mean absolute difference is 2.7 points at 1× and 6.3 at 2×. It underestimated Abyss and overestimated llm-d in every case.
+- Abyss's median TTFT prediction error is 14.8% at 1× (13% in the simulator) and 24.5% at 2×.
+
+### 3.3 Caveats to state in the paper
+
+| Caveat | Severity |
+|---|---|
+| llm-d predicted latency is our reimplementation; its predictor is our replica model, not llm-d's XGBoost sidecar | Medium |
+| One run, one trace window, no error bars | Medium |
+| One configuration: 8B model, 4 H200s, one trace | Medium |
+| The simulator is less accurate for llm-d (5 and 9 points) than for Abyss, always in llm-d's favor | Low |
+| 1 failed request of 1,750 at 2× | Very low |
+
+## 4. Goals and non-goals
+
+### 4.1 Goals
+
+| ID | Goal | Measured by |
+|---|---|---|
+| G1 | Abyss does not fall below the best size-interval setting when the TTFT objective loosens | Sensitivity table on all four workloads after C1 |
+| G2 | The llm-d comparison uses llm-d's current default router | `llm-d-sticky` in the main tables |
+| G3 | The GPU section covers two deployed routers and the strongest heuristic | GPU table with Abyss, llm-d predicted latency, Dynamo and tuned size-interval |
+| G4 | Every number in README, `docs/evaluation.md` and the paper comes from committed results | `report.py` and `build_paper.py` run clean on `main` |
+| G5 | POMACS submission by 2027-01-11 | Submission receipt |
+
+### 4.2 Non-goals
+
+- 70B models, more than 4 GPUs, or other workloads on GPUs.
+- llm-d's XGBoost predictor (only if a reviewer asks; see D4).
+- Running llm-d's or Dynamo's own software.
+- Changing `llm-d-predicted`. The GPU results above depend on it (D3).
+
+## 5. Ownership
+
+| Person | Owns | Reviews |
+|---|---|---|
+| Rishi | G0, R1, G1, W1, W4, all Modal runs on Rishi's account | C1, C2, W2 |
+| Vidhi | C1, C2, G2, W2, W3 | G0, W1 |
+
+Owners for C1 and C2 are proposed by Rishi and need Vidhi's confirmation (D6).
+
+## 6. Work flow
+
+### 6.1 Order
+
+**Phase 3: Fixes, in parallel**
+
+1. Rishi: G0, commit the first GPU results and this plan. Vidhi reviews and merges.
+2. Vidhi: C1, Abyss objective fix. Rishi reviews and merges.
+3. Vidhi: C2, llm-d current default router. Rishi reviews and merges. C2 may run alongside C1.
+
+**Phase 4: Rerun and GPU runs, starting after C1 and C2 are merged**
+
+1. Rishi: R1, full results rerun.
+2. Rishi: G1, GPU run on Rishi's account (Abyss, Dynamo).
+3. Vidhi: G2, GPU run on Vidhi's account (Abyss, tuned size-interval, `llm-d-sticky`). G1 and G2 may run on the same day.
+
+**Phase 5: Paper and submission**
+
+1. Rishi: W1, GPU section in the report scripts and paper.
+2. Vidhi: W2, baseline and limitation text.
+3. Vidhi: W3, final check.
+4. Rishi: W4, arXiv and POMACS submission.
+5. Optional, either: G3, GPU repeat on a second trace window with Rishi's January credit.
+
+### 6.2 Step lifecycle
+
+1. Owner pulls `main` and creates the step's branch.
+2. Owner implements, runs the step's verification and the golden check (section 8.4).
+3. Owner opens a PR titled `[<step id>] <step name>` and sets the Status row to `In review`. Handoff to the reviewer.
+4. Reviewer runs the verification and either requests changes or merges with a merge commit.
+5. After a merge, the Status row reads `Merged` with the PR number.
+
+### 6.3 Target dates
+
+| Date | Milestone |
+|---|---|
+| 2026-12-14 | C1 and C2 merged |
+| 2026-12-15 | R1 merged |
+| 2026-12-18 | G1 and G2 done |
+| 2026-12-27 | W1 and W2 merged |
+| 2026-12-28 | W3 done, arXiv |
+| 2027-01-04 | POMACS abstract |
+| 2027-01-11 | POMACS paper |
+
+If C1 has no fix that passes its checks by 2026-12-14, C1 switches to its fallback (section 9.2) so the dates hold.
+
+## 7. Status
+
+Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `In progress`, `In review`, `Merged`, `Done`.
+
+| Step | Name | Owner | Reviewer | Depends on | Branch | Status | PR |
+|---|---|---|---|---|---|---|---|
+| G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
+| C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Ready | |
+| C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Ready | |
+| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Blocked | |
+| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Blocked | |
+| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Blocked | |
+| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
+| W2 | Baseline and limitation text | Vidhi | Rishi | W1 | `writeup-baselines` | Blocked | |
+| W3 | Final check | Vidhi | none | W2 | none | Blocked | |
+| W4 | arXiv and POMACS submission | Rishi | none | W3 | none | Blocked | |
+| G3 | GPU repeat on a second window (optional) | Rishi | none | G1, G2 | none | Blocked | |
+
+## 8. Rules for every step
+
+### 8.1 Code
+
+- Run `gofmt -l .` (must print nothing), `go vet ./...` and `go test ./...` before opening a PR.
+- New behavior is opt-in unless the step says otherwise. C1 is the one step allowed to change Abyss's default behavior.
+- Add unit tests next to the code they test.
+- Touch only what the step needs. Mention unrelated problems in the PR body.
+
+### 8.2 Results files
+
+- Feature PRs never commit changes under `results/`, `docs/figures/` or `paper/`. Put local numbers in the PR body.
+- Only R1 commits regenerated simulator results. G0, G1, G2 and G3 commit only under `results/gpu*/`.
+- Final simulator numbers come from Rishi's machine (Windows 11, AMD Ryzen 3 3250U, Go 1.27.0 windows/amd64). arm64 Macs differ by up to about 1 point, so margins near 1 point are ties.
+
+### 8.3 Writing
+
+- No em dashes or en dashes anywhere. Neutral engineering tone.
+- Numbers in README, `docs/evaluation.md` and the paper come from `scripts/report.py` and `scripts/build_paper.py`. Never type a result by hand.
+
+### 8.4 Golden check
+
+Same command as Phase 1: build `main` and the branch, run
+
+```sh
+$bin bench --preset agent-8b --seed-list 1 --scales 1 --timeline=false \
+  --policies abyss,sita,llm-d,least-work,llm-d-predicted --out golden-<name>.json
+```
+
+on both, and compare `(policy, scale, attainment, ttft_p99, tpot_p99)`. Always pass `--out`; the default overwrites `results/agent-8b.json`.
+
+- C2 must print `PASS`.
+- C1 changes `abyss` by design. Every other row, including `llm-d-predicted`, must match.
+
+### 8.5 Branches and commits
+
+- One branch per step, named as in the Status table, created from the latest `main`.
+- Small commits with imperative subjects. No AI credit, no co-author trailers, no session links.
+
+### 8.6 Modal runs
+
+- Run the Modal client from a virtual environment on D: with `MODAL_CONFIG_PATH` pointing to D:. In Git Bash also set `MSYS_NO_PATHCONV=1`, or volume paths such as `/` turn into Windows paths.
+- Before the first launch on an account: usage limit $30, spend limit $0, Hugging Face access to `meta-llama/Llama-3.1-8B-Instruct`, and `modal secret create huggingface HF_TOKEN=...` typed in your own terminal.
+- Every launch includes `abyss`, so each comparison stays within one launch and one GPU type.
+- Record the GPU type from `Available KV cache memory` in `logs/server-8001.log` (about 109.5 GiB on H200; less on H100).
+- Download with `modal volume get abyss-results / <dir> --force` and copy into a new `results/gpu-<step>/` folder.
+
+## 9. Phase 3: Fixes
+
+### G0 First GPU results and this plan (Rishi)
+
+Branch `gpu-run-1`:
+
+1. `scripts/gpu/modal_run.py`: installs vLLM with `uv pip install --exclude-newer 2025-09-01T00:00:00Z`. Without the pin, pip pulled `transformers` 5.27, which removed an attribute vLLM 0.10.1.1 calls, and vLLM crashed at startup.
+2. `results/gpu/`: calibration, gateway config, simulator predictions, per-run summaries and per-request logs for the run in section 3. Server and gateway logs stay out (ignored).
+3. `WORKPLAN.md`: this plan.
+
+**Done when:** merged. Handoff: C1 and C2 to Vidhi.
+
+### C1 Abyss objective fix (Vidhi)
+
+#### 9.1 Problem
+
+On agent-8b at 0.75× load, Abyss's attainment falls as the TTFT objective loosens: 82.7%, 77.4%, 57.9% and 51.5% at 1×, 2×, 4× and 8× the objective, below tuned size-interval (66.8%) from 4× on. With the client timeout held fixed it still falls (57.5% and 54.7%), so the objective causes it. The hit rate falls from 0.886 to 0.66 and preemptions rise from 32 to 879.
+
+Cause, in `internal/policy/abyss.go`:
+
+- Line 351: `cost.Cache = Eta * val / refSLO`, where `refSLO` is a running mean of TTFT objectives. A looser objective makes evicting cached prefixes cheaper.
+- Line 346: `delay = ttft/sT + 0.25*tpot/sP`. The TTFT term shrinks with the objective; the TPOT term does not, so the tie-break shifts toward spreading load.
+- With a loose objective every replica's TTFT miss probability is near 0, so cache hits stop mattering in `Own`, and the TPOT terms decide.
+
+#### 9.2 Task
+
+1. Try a change that keeps cache affinity when the objective is loose. Candidates, smallest first:
+   - Normalize the cache cost and the TTFT tie-break by a fixed time scale (for example the preset's reference TTFT objective) instead of the running objective.
+   - Price evicted blocks by the recompute work they cause (capacity), not only by TTFT relative to the objective.
+2. Keep a change only if it passes all of these:
+   - Agent-8b sweep (`SCALE_PRESETS=agent-8b sh scripts/run-sensitivity.sh`): Abyss at or above tuned size-interval at every scale.
+   - All four presets at the default objective, 3 seeds, scales 0.75 and 1: Abyss within 0.5 points of `main` or better.
+   - Golden check: every row except `abyss` matches, including `llm-d-predicted`.
+3. **Fallback** if no change passes by 2026-12-14: no code change. W2 states the limitation using the `ttft-scale` table from #39.
+
+PR body: the before and after sweep on agent-8b, the four-preset table, and the golden output.
+
+**Done when:** merged. Unblocks R1 (with C2) and G1.
+
+### C2 llm-d current default router (Vidhi)
+
+#### 9.3 Background
+
+llm-d's default moved from the weighted blend (prefix 3, queue 2, KV utilization 2, no-hit LRU 2, max-score picker) to "sticky until saturated": `prefix-cache-affinity-filter` (keep endpoints with prefix match at least 0.8), then `token-load-scorer` (score `current_uncached_in_flight + prompt_tokens × (1 - hit_rate)`, lower is better), then `max-score-picker`. Affinity breaks when the sticky endpoint's load exceeds τ = `peakPrefillThroughput × maxTTFTPenaltyMs`. Source: llm-d blog "Sticky until saturated: token-aware routing" (2026-08-17). Read the blog's appendix configmaps for the shipped values of `peakPrefillThroughput` and `maxTTFTPenaltyMs` before coding; the post's experiments use τ = 286,720 tokens.
+
+#### 9.4 Task
+
+1. New policy `llm-d-sticky` in `internal/policy/`, with optional parameters `llm-d-sticky:threshold,tau`. Defaults from the configmaps.
+2. Unit tests: sticks to the cached replica below τ, leaves it above τ, picks the lowest token load without a match.
+3. Add `llm-d-sticky` to the policy lists in `scripts/run-*.sh` that include `llm-d`, to `scripts/gpu/env.sh` `POLICIES`, and to the tuning families if it has parameters.
+4. `docs/design.md` section 6: add the column. Rename the existing `llm-d` label to "llm-d weighted blend (pre-August 2026 default)" in `report.py` and `build_paper.py`.
+5. Do not change `llm-d` or `llm-d-predicted`.
+
+PR body: `llm-d-sticky` attainment on all four presets (3 seeds, 0.75× and 1×) next to `llm-d` and Abyss, and the golden `PASS`.
+
+**Done when:** merged. Unblocks R1 (with C1) and G2.
+
+## 10. Phase 4: Rerun and GPU runs
+
+### R1 Full results rerun (Rishi)
+
+1. `sh scripts/reproduce.sh` on Rishi's machine. This also produces the `ttft-scale` sensitivity files (#39) and tuned `disagg-kv` (#40), which `results/` lacks today.
+2. `python scripts/report.py` and `python scripts/build_paper.py`.
+3. Compare with `main` using the Phase 2 compare script: only Abyss rows, new policies and timing fields may change.
+4. PR body: headline table before and after, the agent-8b sweep after C1.
+
+**Done when:** merged. Unblocks W1 (with G1 and G2).
+
+### G1 GPU run: Abyss and Dynamo (Rishi, Rishi's Modal account)
+
+```sh
+modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "1 2" --hours 1.5
+```
+
+- Estimated cost about $13 of the remaining $17 on Rishi's account.
+- Commit to `results/gpu-g1/` on branch `gpu-run-g1`; Vidhi reviews.
+
+**Done when:** the run finishes with fewer than 1% failed requests and the results are merged.
+
+### G2 GPU run: Abyss, tuned size-interval, llm-d-sticky (Vidhi, Vidhi's Modal account)
+
+```sh
+modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2
+```
+
+- Use the tuned `sita` setting that R1 picks for the GPU configuration if it changed (`scripts/gpu/predict-heldout.sh`).
+- Estimated cost about $19 to $21 of $30.
+- Commit to `results/gpu-g2/` on branch `gpu-run-g2`; Rishi reviews.
+
+**Done when:** the run finishes with fewer than 1% failed requests and the results are merged.
+
+### G3 GPU repeat on a second window (optional, Rishi, January credit)
+
+- Needs a small change: a `SEED` variable in `scripts/gpu/env.sh` passed as `--seed` to the replay and the prediction, so another trace window can run.
+- Policies: `abyss llm-d-predicted dynamo`, 1× and 2×, about $20 after the credit renews on 2027-01-01.
+- Gives error bars for the GPU table. Skip if it would delay W4.
+
+## 11. Phase 5: Paper and submission
+
+### W1 GPU section in report and paper (Rishi)
+
+1. `scripts/report.py` and `scripts/build_paper.py` read every `results/gpu*/summary.json` and `sim.json`, and render one table: policy, load, real attainment, simulated attainment, difference, TTFT and TPOT percentiles, GPU type.
+2. A paragraph with the setup, the simulator's accuracy, and the caveats in section 3.3.
+3. Replace "not validated against GPUs" in the limitations, Section 8 and the conclusion with the measured accuracy.
+4. `scripts/gpu/README.md`: remove "has not been run yet"; add the Modal notes from section 8.6.
+
+**Done when:** merged. Handoff: W2 to Vidhi.
+
+### W2 Baseline and limitation text (Vidhi)
+
+1. Describe each reimplemented baseline's source and version, including that `llm-d-predicted` uses our replica model instead of llm-d's XGBoost predictor, and why the result holds (the selfish-twin ablation shows the gap comes from the decision rule).
+2. The objective-sensitivity result after C1, or the limitation if C1 used its fallback.
+3. Machine and Go version of the committed results; margins of about 1 point are ties.
+
+**Done when:** merged. Handoff: W3 to Vidhi.
+
+### W3 Final check (Vidhi)
+
+Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no diff, every number in the paper traces to a file in `results/`, dash scan clean, CI green.
+
+**Done when:** all pass. Handoff: W4 to Rishi.
+
+### W4 arXiv and POMACS submission (Rishi)
+
+1. arXiv preprint from `paper/abyss-paper.pdf`.
+2. POMACS abstract by 2027-01-04 and paper by 2027-01-11, in the POMACS template. Check the call for papers for anonymity and arXiv rules first.
+3. Delete `WORKPLAN.md` from `main` after submission.
+
+## 12. GPU budget
+
+| Run | Account | Policies | Estimated cost | Status |
+|---|---|---|---|---|
+| Smoke tests (2) | Rishi | `abyss`, 1 GPU | ~$0.35 | Done |
+| GPU run 1 | Rishi | `abyss`, `llm-d-predicted` | ~$13 | Done |
+| G1 | Rishi | `abyss`, `dynamo` | ~$13 | Planned |
+| G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$19 to $21 | Planned |
+| G3 | Rishi, January credit | `abyss`, `llm-d-predicted`, `dynamo` | ~$20 | Optional |
+
+The Starter plan includes $30 of credit per month per account. Do not create extra accounts for credit.
+
+## 13. Decision log
+
+| ID | Date | Decision | Reason |
+|---|---|---|---|
+| D1 | 2026-12-09 | Pin the Modal image's Python packages to 2025-09-01 | vLLM 0.10.1.1 allows any `transformers` from 4.55, and 5.x breaks it |
+| D2 | 2026-12-09 | Accept the H200 GPUs Modal assigned, and include `abyss` in every launch | Calibration measures whatever GPU runs; comparisons stay within one launch |
+| D3 | 2026-12-09 | Keep `llm-d-predicted` unchanged | GPU run 1 measured it; changing it would invalidate that result |
+| D4 | 2026-12-09 | No XGBoost predictor for now | The selfish-twin ablation shows the gap comes from the decision rule; revisit if a reviewer asks |
+| D5 | 2026-12-08 | Objective issue: try a fix (option b), fall back to stating it (option a) | A reviewer would find it, and the GPU runs should test the final Abyss code |
+| D6 | 2026-12-09 | C1 and C2 proposed for Vidhi | She diagnosed C1; C2 sits next to her baseline work. Needs her confirmation |
+| D7 | 2026-12-08 | Final numbers from Rishi's machine | Cross-machine floating-point differences up to about 1 point |
+| D8 | 2026-11-02 | Four commits with a co-author trailer stay as a known exception | No history rewrite |
