@@ -69,7 +69,7 @@ Checked on 2026-12-09.
 |---|---|
 | `main` | `67cb9da`, PR #40 merged. CI green |
 | Merged since Phase 2 | #39 objective sensitivity on all four workloads (`--slo-ttft-scale`), #40 cache-aware disaggregated baseline (`disagg-kv:P,w`) |
-| Results in `results/` | From the 2026-12-02 rerun. They do not yet include the `ttft-scale` sensitivity files or tuned `disagg-kv` |
+| Results in `results/` | From the 2026-12-02 rerun, plus the `ttft-scale` sensitivity files from 2026-12-09 (D11). They do not yet include tuned `disagg-kv` |
 | GPU | First run done on Modal (section 3). Results on branch `gpu-run-1` (G0) |
 | Known weakness | Abyss loses attainment as the TTFT objective loosens on agent-8b (C1) |
 | Baseline gap | llm-d changed its default router in August 2026 ("sticky until saturated"); we implement only the older weighted blend (C2) |
@@ -196,7 +196,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Blocked | |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Blocked | |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Blocked | |
-| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
+| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2 | none | Blocked | |
 | W4 | arXiv and POMACS submission | Rishi | none | W3 | none | Blocked | |
@@ -401,3 +401,6 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D6 | 2026-12-09 | C1 and C2 proposed for Vidhi | She diagnosed C1; C2 sits next to her baseline work. Needs her confirmation |
 | D7 | 2026-12-08 | Final numbers from Rishi's machine | Cross-machine floating-point differences up to about 1 point |
 | D8 | 2026-11-02 | Four commits with a co-author trailer stay as a known exception | No history rewrite |
+| D9 | 2026-12-09 | Start W1 before R1, G1 and G2, on `writeup-gpu` | The report code reads every `results/gpu*/` folder, so later runs appear without code changes; only the regenerated docs wait for R1 |
+| D10 | 2026-12-09 | `env.sh` sets `HARDWARE` from `nvidia-smi`, and `run-all.sh` writes `meta.json` | GPU run 1 started from the H100 model on H200s, and calibration hit its bandwidth bound; G1 and G2 start from the right model and record the GPU |
+| D11 | 2026-12-09 | Commit the `ttft-scale` sensitivity files on `writeup-gpu` before R1 | The paper needs exact numbers for the TTFT objective weakness now; the files come from current `main` code, and R1 regenerates them after C1 |

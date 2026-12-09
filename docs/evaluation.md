@@ -380,6 +380,45 @@ The comparison depends on the latency objectives. Across six variants of the obj
 | TPOT objective only for responses of 16 tokens or more | 0.5× | **89.8%** | 84.5% | 72.6% (Preble-style) | 85.6% (Size-interval) |
 |  | 1× | **85.4%** | 36.3% | 40.1% (Preble-style) | 85.3% (Size-interval) |
 
+With the TTFT objective multiplied by up to 8 on all four workloads, Abyss's difference from the best size-interval or least-work setting at the reference rate ranges from -18 to +9 points. Its attainment changes most on the coding agent sessions, from 70.9% at 1× the TTFT objective to 50.9% at 8×.
+
+The TTFT objective of every workload multiplied by 1, 2, 4 and 8, with the TPOT objective unchanged, at 0.75× and 1× the reference rate; the rows above use 0.5× and 1×. The client abandons a request after four times its TTFT objective, with a 30 s floor, so a looser objective also gives each request longer before it is abandoned. The size-interval column is the best of five settings in hindsight, as above.
+
+| Workload | TTFT objective | Load | Abyss | Selfish twin | Best existing router | Best size-interval or least-work setting |
+|---|---|---|---|---|---|---|
+| Conversation trace | 1× | 0.75× | **76.9%** | 67.6% | 46.2% (llm-d predicted latency) | 75.7% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | **76.5%** | 17.5% | 16.8% (llm-d predicted latency) | 73.7% (Size-interval) |
+|  | 2× | 0.75× | **87.4%** | 76.7% | 64.7% (Dynamo KV router) | 87.0% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | **83.2%** | 17.3% | 17.5% (llm-d predicted latency) | 76.1% (Size-interval) |
+|  | 4× | 0.75× | **89.1%** | 76.4% | 74.7% (Dynamo KV router) | 88.8% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | **83.9%** | 11.3% | 18.9% (llm-d scorer) | 76.1% (Size-interval) |
+|  | 8× | 0.75× | **90.3%** | 72.0% | 78.2% (Dynamo KV router) | 88.9% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | **84.8%** | 11.5% | 23.4% (llm-d scorer) | 76.2% (Size-interval) |
+| Tool and agent trace | 1× | 0.75× | 73.3% | 62.9% | 54.8% (Preble-style) | **78.6%** (Size-interval) |
+|  |  | 1× | 75.8% | 26.1% | 37.8% (Preble-style) | **78.3%** (Size-interval) |
+|  | 2× | 0.75× | 78.7% | 67.8% | 61.6% (Dynamo KV router) | **81.7%** (Size-interval) |
+|  |  | 1× | 78.6% | 26.6% | 39.3% (Preble-style) | **81.6%** (Size-interval) |
+|  | 4× | 0.75× | 79.8% | 63.4% | 67.8% (Dynamo KV router) | **81.8%** (Size-interval) |
+|  |  | 1× | 78.7% | 17.3% | 40.3% (Preble-style) | **81.6%** (Size-interval) |
+|  | 8× | 0.75× | 77.9% | 57.5% | 69.4% (Dynamo KV router) | **81.8%** (Size-interval) |
+|  |  | 1× | 76.4% | 15.1% | 43.1% (Preble-style) | **81.7%** (Size-interval) |
+| Coding agent sessions | 1× | 0.75× | **81.3%** | 17.4% | 23.6% (Preble-style) | 66.6% (Size-interval (40k cutoff, 1 long replica)) |
+|  |  | 1× | **70.9%** | 13.2% | 17.9% (Preble-style) | 65.5% (Size-interval (40k cutoff, 1 long replica)) |
+|  | 2× | 0.75× | **76.4%** | 11.5% | 24.2% (Preble-style) | 66.8% (Size-interval (40k cutoff, 1 long replica)) |
+|  |  | 1× | **67.0%** | 8.5% | 18.3% (Preble-style) | 65.8% (Size-interval (40k cutoff, 1 long replica)) |
+|  | 4× | 0.75× | 57.2% | 9.1% | 24.0% (Preble-style) | **66.8%** (Size-interval (40k cutoff, 1 long replica)) |
+|  |  | 1× | 48.0% | 7.2% | 18.2% (Preble-style) | **65.8%** (Size-interval (40k cutoff, 1 long replica)) |
+|  | 8× | 0.75× | 50.2% | 9.1% | 23.4% (Preble-style) | **66.8%** (Size-interval (40k cutoff, 1 long replica)) |
+|  |  | 1× | 50.9% | 6.6% | 18.5% (Preble-style) | **65.8%** (Size-interval (40k cutoff, 1 long replica)) |
+| Mixed traffic, mixed GPUs | 1× | 0.75× | 83.0% | 46.9% | 69.2% (llm-d scorer) | **84.7%** (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | 77.5% | 18.3% | 43.6% (Preble-style) | **83.6%** (Size-interval (32k cutoff, 1 long replica)) |
+|  | 2× | 0.75× | **85.8%** | 26.0% | 71.9% (llm-d scorer) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | 80.4% | 12.6% | 45.6% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
+|  | 4× | 0.75× | 82.5% | 14.5% | 72.6% (llm-d scorer) | **84.8%** (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | 82.5% | 9.6% | 47.0% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
+|  | 8× | 0.75× | **87.0%** | 11.2% | 72.8% (llm-d scorer) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
+|  |  | 1× | 79.3% | 8.1% | 46.9% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
+
 ## Ablations
 
 ![Ablations](figures/ablation.svg)
@@ -532,9 +571,26 @@ Prediction error is measured against the real first token of each dispatched req
 | Decode step, batch 16 | 11.0 ms | 11.0 ms | 8.5 ms |
 | Decode step, batch 32 | 11.9 ms | 11.9 ms | 9.1 ms |
 
+## Real GPUs
+
+Llama 3.1 8B Instruct on vLLM on 4 H200 GPUs, one server per GPU, replaying one window of the Mooncake conversation trace through the Abyss gateway. Objectives: TTFT within 0.4 s plus 0.06 s per 1k prompt tokens and TPOT within 70 ms. The servers restart before every policy so each starts with an empty prefix cache. The simulated attainment comes from `abyss bench` on the same requests, servers and objectives, with each server's model calibrated on that server. The H200 run started from the H100 performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.
+
+On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% at 2×, against 69.6% and 9.7% for llm-d predicted-latency routing. The simulator's attainment differed from the measurement by 4.5 points on average and by at most 9.2. It underestimated Abyss and overestimated every other policy, so it did not inflate Abyss's lead. Calibration fitted each server's step times with a median error of 1.0% to 4.0%, and Abyss's median TTFT prediction error was 15% to 24%.
+
+| GPU | Load | Policy | Measured | Simulated | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H200 | 1× | Abyss | 87.4% | 87.0% | +0.4 | 362 ms | 8.55 s | 13.6 ms | 266 ms | 0 of 1,750 | 0 |
+| H200 | 1× | llm-d predicted latency | 69.6% | 74.6% | -5.0 | 632 ms | 7.21 s | 35.1 ms | 267 ms | 0 of 1,750 | 0 |
+| H200 | 2× | Abyss | 78.6% | 75.3% | +3.3 | 456 ms | 28.8 s | 30.9 ms | 288 ms | 83 of 1,750 | 0 |
+| H200 | 2× | llm-d predicted latency | 9.7% | 18.9% | -9.2 | 1.37 s | 29.4 s | 109.7 ms | 343 ms | 41 of 1,750 | 1 |
+
+Abandoned requests count as misses. TTFT and TPOT percentiles cover completed requests. `scripts/gpu/` contains the procedure and `results/gpu*/` the measurements, including every request.
+
+The per-request logs at 2× show where the difference comes from. Abyss sent the longest prompts to one server (median prompt 38,615 tokens against 5,774 to 8,518 on the others). That server met both objectives for 3% of its 204 requests, while the other three met them for 85% to 91% with a median TPOT of 29 to 31 ms. With llm-d predicted-latency routing, each of the 4 servers received 22% to 28% of the prompts over 16k tokens; every server's median TPOT rose to 96 to 120 ms against the 70 ms objective, and 1,390 of 1,750 requests missed it.
+
 ## Limitations
 
-- Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so.
+- Simulation: the main results come from a simulator. One GPU configuration checks it with 2 policies at 2 loads on one trace window, where the simulated attainment was within 9.2 points of the measurement. Larger models, larger fleets and the other workloads have not been run on GPUs.
 - Replica model: Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -2.4 to +0.3 points. Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.
 - Reimplemented baselines: they follow public documentation and either default or held-out tuned parameters, not the original code.
 - Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.

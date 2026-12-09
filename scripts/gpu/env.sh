@@ -2,6 +2,12 @@ export GPUS=${GPUS:-4}
 export TP=${TP:-1}
 export MODEL=${MODEL:-meta-llama/Llama-3.1-8B-Instruct}
 export MODEL_KEY=${MODEL_KEY:-llama-3.1-8b}
+if [ -z "$HARDWARE" ] && command -v nvidia-smi > /dev/null 2>&1; then
+  case "$(nvidia-smi --query-gpu=name --format=csv,noheader | head -n 1)" in
+    *H200*) HARDWARE=h200 ;;
+    *A100*) HARDWARE=a100 ;;
+  esac
+fi
 export HARDWARE=${HARDWARE:-h100}
 export MAX_LEN=${MAX_LEN:-131072}
 export MAX_SEQS=${MAX_SEQS:-256}

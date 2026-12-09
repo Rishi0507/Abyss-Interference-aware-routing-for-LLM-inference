@@ -1,5 +1,6 @@
 import html
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -7,6 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from report import KV_INTRO, has_kv, kv_sentence
+from report import gpu_hardware_note, gpu_limit, gpu_rows, gpu_sentence, gpu_servers_sentence, gpu_setup
 from report import (EXISTING, HEURISTIC, INLINE, LABELS, MISMATCH, PRESETS, ROBUST_GROUPS, TARGETS, TITLES, Data, at, best, cap_text, capacity_rows,
                     capacity_sentence, fleet_text, headline_sentence, disagg_rows, disagg_sentence, hybrid_rows, hybrid_sentence, hybrid_summary, join, label, loc, low_load_sentence, mismatch_sentence, native, pct, phrase, pts_,
                     role_shares, roles_eval, scales, scaling_sentence, sec, sensitivity_sentence, struct_other, struct_rows, structural_limit, structural_sentence, tuned_counts,
@@ -110,9 +112,19 @@ def ttft_rows(D):
     return rows
 
 
+def md_code(t):
+    return re.sub(r"`([^`]+)`", lambda m: "<code>" + m.group(1) + "</code>", t)
+
+
 def build(D):
     if D.ttft and "ttft-scale" not in TABS:
         TABS.insert(TABS.index("capacity") + 1, "ttft-scale")
+    if D.gpu and "gpu" not in TABS:
+        TABS.append("gpu")
+    gsec = "6.11" if D.disagg else "6.10"
+    grows = gpu_rows(D) if D.gpu else []
+    gdiff = max(abs(r["attainment"] - r["sim"]) for r in grows) if grows else 0
+    gwin = all(a["attainment"] > o["attainment"] for a in grows if a["policy"] == "abyss" for o in grows if o["run"] == a["run"] and o["scale"] == a["scale"] and o["policy"] != "abyss")
     heads = {p: D.headline(p) for p in PRESETS if p in D.tuned and p in D.main}
     pig_vals = [h["abyss"]["attainment"] for h in heads.values()]
     ex_vals = [h["existing"]["attainment"] for h in heads.values()]
@@ -181,7 +193,8 @@ def build(D):
       + heur_abs + hy_abs +
       f"With spare capacity the fixed cutoff is a handicap, and at {low:g}× load Abyss reaches {pct(min(low_pig), 0)} to {pct(max(low_pig), 0)} against {pct(min(low_heur), 0)} to {pct(max(low_heur), 0)} for the heuristic with default parameters. "
       f"The margins depend on the latency objectives, and when the replica model errs in ways a single speed factor cannot absorb, Abyss's attainment on the conversation trace falls from {pct(base_pig, 0)} to as low as {pct(min(mm_pig), 0)}. "
-      "All results are from simulation; we release the gateway, the simulator and a calibration tool so they can be checked on GPUs.")
+      + (f"On four GPUs serving Llama 3.1 8B with vLLM, the simulator's attainment was within {100 * gdiff:.0f} points of the measurement, and Abyss {'met more objectives than every other router measured there' if gwin else 'kept its ranking only in part (Section ' + gsec + ')'}. We release the gateway, the simulator, a calibration tool and the GPU procedure." if grows else
+         "All results are from simulation; we release the gateway, the simulator and a calibration tool so they can be checked on GPUs."))
     A("</p></section>")
 
     A('<div class="cols">')
@@ -195,7 +208,7 @@ def build(D):
       "<li>A router that estimates those prices from counterfactual rollouts of per-replica twins, kept synchronized and calibrated from the response streams alone, so it needs no changes to the inference servers.</li>"
       f"<li>An open implementation: an OpenAI-compatible gateway, a deterministic fleet simulator with a vLLM V1 style engine model, ten baseline routers, an emulated inference server and a calibration tool, in about {n_loc['go'] // 100 * 100:,} lines of Go plus tests and a dashboard.</li>"
       + ("<li>A combination that prices placements inside size-interval pools and matches or beats the heuristic with the same cutoff on held-out data.</li>" if hy_abs else "") +
-      "<li>An evaluation on public production traces and synthetic agent workloads, against default and held-out-tuned baselines including a size-interval heuristic, with sustained-load, objective-sensitivity, ablation, model-error and scaling measurements.</li></ul>")
+      "<li>An evaluation on public production traces and synthetic agent workloads, against default and held-out-tuned baselines including a size-interval heuristic, with sustained-load, objective-sensitivity, ablation, model-error and scaling measurements" + (", and a check of the simulator on GPU servers" if grows else "") + ".</li></ul>")
 
     A("<h2>2 Background and motivation</h2>")
     A(f"<p><b>Serving engines.</b> Engines such as vLLM {cite('kwon')} and SGLang {cite('sglang')} run each replica as an iteration-level scheduler. Each step processes a token budget shared by running decodes and chunks of waiting prompts {cite('sarathi')}. KV memory is paged, and full blocks of computed prompt are kept in a prefix cache with least-recently-used eviction, optionally backed by host memory {cite('mooncake')}. Disaggregated systems separate prefill and decode onto different replicas to avoid interference {cite('distserve', 'splitwise')}; Abyss targets the common colocated case{', and Section 6.10 compares it with a tuned disaggregated baseline' if D.disagg else ''}.</p>")
@@ -346,7 +359,7 @@ def build(D):
     if D.calib:
         c = D.calib
         A("<h3>6.9 Calibration</h3>")
-        A(f"<p>To check the calibration path, we ran <code>abyss calibrate</code> against an emulated H100 secretly configured to run 30% slower than its model. The default model's median timing error was {pct(c['default_median_abs_rel_error'], 0)}; after fitting it was {pct(c['median_abs_rel_error'])} (maximum {pct(c['max_abs_rel_error'])}, {F('calibration')}). This verifies the measurement and fitting procedure. Because the emulator uses the same model family, it does not show that the model fits real GPUs, which remains to be measured.</p>")
+        A(f"<p>To check the calibration path, we ran <code>abyss calibrate</code> against an emulated H100 secretly configured to run 30% slower than its model. The default model's median timing error was {pct(c['default_median_abs_rel_error'], 0)}; after fitting it was {pct(c['median_abs_rel_error'])} (maximum {pct(c['max_abs_rel_error'])}, {F('calibration')}). This verifies the measurement and fitting procedure. Because the emulator uses the same model family, it does not show that the model fits real GPUs" + (f"; Section {gsec} measures that." if grows else ", which remains to be measured.") + "</p>")
         A(fig("calibration", "Measured, fitted and default step times relative to the measurement."))
 
     if D.disagg:
@@ -367,11 +380,24 @@ def build(D):
         if kv:
             A(f"<p>{KV_INTRO} {kv_sentence(D)}</p>")
 
+    if grows:
+        A(f"<h3>{gsec} Validation on GPUs</h3>")
+        gtab = [[r["gpu"], f"{r['scale']:g}×", html.escape(label(r["policy"])), pct(r["attainment"]), pct(r["sim"]), f"{100 * (r['attainment'] - r['sim']):+.1f}", sec(r["ttft_p50"]), f"{1000 * r['tpot_p50']:.1f} ms", str(r["abandoned"])] for r in grows]
+        A(tab("gpu", "Attainment measured on GPU servers and predicted by the simulator for the same requests, servers and objectives, with medians of TTFT and TPOT over completed requests.", table(["GPU", "Load", "Policy", "Measured", "Simulated", "Difference", "TTFT p50", "TPOT p50", "Abandoned"], gtab), wide=True))
+        note = gpu_hardware_note(D)
+        A(f"<p>{html.escape(md_code(gpu_setup(D)))} {html.escape(note)}</p>".replace("&lt;code&gt;", "<code>").replace("&lt;/code&gt;", "</code>"))
+        A(f"<p>{T('gpu')} compares measured and simulated attainment. {html.escape(gpu_sentence(D))} The simulator errs in the direction that understates Abyss's lead, so the simulated comparisons above are, on this configuration, conservative.</p>" if all(r["attainment"] >= r["sim"] for r in grows if r["policy"] == "abyss") and all(r["attainment"] <= r["sim"] for r in grows if r["policy"] != "abyss") else f"<p>{T('gpu')} compares measured and simulated attainment. {html.escape(gpu_sentence(D))}</p>")
+
+        if gpu_servers_sentence(D):
+            A(f"<p>{html.escape(gpu_servers_sentence(D))}</p>")
+
     A("<h2>7 Related work</h2>")
     A(f"<p>Prefix-aware routing in production combines cache affinity with load signals {cite('llmdprefix', 'dynamo')}. Preble balances prefix reuse against load with an exploit-or-explore rule and accounts for eviction cost {cite('preble')}; DualMap maps prefixes to two candidate instances and chooses between them {cite('dualmap')}; CacheRoute plans a periodic routing table that balances affinity against expected load {cite('cacheroute')}. Astrolabe and Lodestar use predicted or learned performance to guide dispatch {cite('astrolabe', 'lodestar')}, and llm-d's predicted-latency scheduler picks the best-fitting replica by predicted headroom {cite('llmdpred')}. These systems optimize for the incoming request or for aggregate balance; Abyss prices the per-request externality on co-located requests. Llumnix migrates requests after placement {cite('llumnix')}, which is complementary. Disaggregation removes prefill and decode interference by construction {cite('distserve', 'splitwise')}, at the cost of transferring KV state; Abyss reduces interference within colocated fleets{', and Section 6.10 compares the two in simulation' if D.disagg else ''}. Vidur simulates single-replica serving for configuration search {cite('vidur')}; Abyss's simulator models fleets and routing. Load balancing theory offers power-of-two choices {cite('p2c')}, bounded-load hashing {cite('chwbl')} and size-based assignment {cite('sita')}, the last of which is a strong baseline here, and congestion games supply the marginal-cost principle {cite('pigou1920', 'beckmann', 'roughgarden')}; a recent study applies price-of-anarchy analysis to disaggregated inference {cite('poa')}.</p>")
 
     A("<h2>8 Limitations</h2>")
-    A(f"<p>All headline results come from simulation. The engine and step-time models follow vLLM V1 and published accelerator specifications with assumed efficiencies and have not been validated against GPUs; the repository includes a procedure and scripts to run the same comparison on real vLLM servers. {structural_limit(D)} The size of Abyss's lead depends on the operating point and on the latency objectives, and at the reference rate the existing routers already miss most objectives. Baselines are reimplementations. The objective counts requests, which favors short ones. The gateway identifies prompts by bytes rather than tokens. Under overload Abyss concentrates misses on few requests, which hit the client abandonment limit. Abyss in size pools inherits the heuristic's cutoff, and no single policy we evaluated leads on every workload. Decision cost grows with fleet size; the shortlist bounds it but loses attainment on large fleets, so parallel pricing is the practical option there.</p>")
+    sim_limit = (f"The headline results come from simulation. We checked the simulator on one GPU configuration (Section {gsec}), where it was within {100 * gdiff:.1f} points of the measured attainment; larger models, larger fleets and the other workloads have not been run on GPUs." if grows else
+                 "All headline results come from simulation. The engine and step-time models follow vLLM V1 and published accelerator specifications with assumed efficiencies and have not been validated against GPUs; the repository includes a procedure and scripts to run the same comparison on real vLLM servers.")
+    A(f"<p>{sim_limit} {structural_limit(D)} The size of Abyss's lead depends on the operating point and on the latency objectives, and at the reference rate the existing routers already miss most objectives. Baselines are reimplementations. The objective counts requests, which favors short ones. The gateway identifies prompts by bytes rather than tokens. Under overload Abyss concentrates misses on few requests, which hit the client abandonment limit. Abyss in size pools inherits the heuristic's cutoff, and no single policy we evaluated leads on every workload. Decision cost grows with fleet size; the shortlist bounds it but loses attainment on large fleets, so parallel pricing is the practical option there.</p>")
 
     A("<h2>9 Conclusion</h2>")
     if behind:
@@ -380,7 +406,7 @@ def build(D):
     else:
         verdict = ("A size-interval heuristic that isolates long prompts by rule recovers part of that gain near capacity, at the cost of the long prompts and of attainment at lower load. "
                    "Much of the benefit therefore comes from keeping long prefills away from latency-sensitive traffic; what pricing adds is doing so adaptively.")
-    A(f"<p>Routing a request to the replica that is best for it alone ignores what the placement costs the requests already running there. Pricing that cost explicitly, using counterfactual rollouts of calibrated replica twins, meets latency objectives for more requests than the production and research routers we compared it with in simulation, with default and tuned parameters. {verdict} {("Pricing inside the heuristic's pools combines the two and leads on " + join([INLINE[p] for p, g, _ in hy["wins"] if g > 0.005]) + ", but a cutoff still has to be chosen. ") if hy and any(g > 0.005 for _, g, _ in hy["wins"]) else ""}The next step is to confirm these results on GPU servers.</p>")
+    A(f"<p>Routing a request to the replica that is best for it alone ignores what the placement costs the requests already running there. Pricing that cost explicitly, using counterfactual rollouts of calibrated replica twins, meets latency objectives for more requests than the production and research routers we compared it with in simulation, with default and tuned parameters. {verdict} {("Pricing inside the heuristic's pools combines the two and leads on " + join([INLINE[p] for p, g, _ in hy["wins"] if g > 0.005]) + ", but a cutoff still has to be chosen. ") if hy and any(g > 0.005 for _, g, _ in hy["wins"]) else ""}{f"On GPU servers, the simulator predicted the measured attainment within {100 * gdiff:.0f} points. The next step is larger models and fleets on GPUs." if grows else "The next step is to confirm these results on GPU servers."}</p>")
 
     A('<h2>References</h2><ol class="refs">' + "".join(f"<li>{html.escape(t)}</li>" for _, t in REFS) + "</ol>")
     A("</div>")
