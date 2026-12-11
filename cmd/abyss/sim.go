@@ -256,6 +256,7 @@ func cmdSim(args []string) error {
 	scale := fs.Float64("scale", 1, "arrival rate multiplier")
 	seeds := fs.Int("seeds", 1, "independent trace windows or generator seeds")
 	out := fs.String("out", "", "write JSON results to this path")
+	records := fs.String("records", "", "write one JSON line per request to this path")
 	verbose := fs.Bool("v", false, "print per-replica statistics")
 	profile := fs.String("cpuprofile", "", "write a CPU profile to this path")
 	fs.Parse(args)
@@ -274,7 +275,7 @@ func cmdSim(args []string) error {
 	names := splitPolicies(*pols)
 	fmt.Printf("preset %s, scale %.2fx, policies %s\n", p.Name, *scale, strings.Join(names, ", "))
 	start := time.Now()
-	sw, err := experiment.RunSweep(p, experiment.Spec{Policies: names, Scales: []float64{*scale}, Seeds: *seeds}, nil)
+	sw, err := experiment.RunSweep(p, experiment.Spec{Policies: names, Scales: []float64{*scale}, Seeds: *seeds, Records: *records != ""}, nil)
 	if err != nil {
 		return err
 	}
@@ -304,6 +305,11 @@ func cmdSim(args []string) error {
 		}
 	}
 	fmt.Printf("\ncompleted in %s\n", time.Since(start).Round(time.Millisecond))
+	if *records != "" {
+		if err := writeRecords(*records, sw.Runs); err != nil {
+			return err
+		}
+	}
 	if *out != "" {
 		return writeJSON(*out, sw)
 	}
@@ -484,6 +490,34 @@ func writeJSON(path string, v any) error {
 		return err
 	}
 	return os.WriteFile(path, b, 0o644)
+}
+
+type recordLine struct {
+	Policy string  `json:"policy"`
+	Scale  float64 `json:"scale"`
+	Seed   int     `json:"seed"`
+	Good   bool    `json:"good"`
+	metrics.Record
+}
+
+func writeRecords(path string, runs []experiment.Run) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(f)
+	for _, r := range runs {
+		if r.Result == nil {
+			continue
+		}
+		for _, rec := range r.Result.Records {
+			if err := enc.Encode(recordLine{r.Policy, r.Scale, r.Seed, rec.Good(), rec}); err != nil {
+				f.Close()
+				return err
+			}
+		}
+	}
+	return f.Close()
 }
 
 func bucketLine(b []metrics.LengthBucket) string {
