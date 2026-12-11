@@ -228,7 +228,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
-| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
+| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | In review | |
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Blocked | |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Ready | |

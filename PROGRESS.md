@@ -15,7 +15,7 @@ Updated on 2026-12-11.
 | 5 | R1 full results rerun (#47) | Rishi | C1, C2 | In review (Vidhi) | Good: Abyss up to 1.5 points higher, 0 unexpected changes |
 | 5 | G1 GPU run: Abyss and Dynamo (#48) | Rishi | C1, #46 | Done | Very good: Abyss leads by 13.6 points at 1× and 76.0 at 2×, 0 failed of 7,000 |
 | 6 | G2 GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | C1, C2, #46 | Ready | Necessary |
-| 6 | S1 size-interval diagnosis | Vidhi | none | Ready | Necessary |
+| 6 | S1 size-interval diagnosis | Vidhi | none | In review (Rishi) | Good: the gap is mostly by construction (size-interval gives up on long prompts); two costs Abyss prices too low feed S2 and S4 |
 | 6 | S3 traffic-shift experiment | Vidhi | none | Ready | Necessary |
 | 6 | S4 self-tuning `abyss-pool` | Rishi | none | Ready | Optional strength |
 | 6 | W1 GPU section in report and paper | Rishi | R1, G1, G2 | In progress | Text and report code can proceed |
