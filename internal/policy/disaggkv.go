@@ -40,7 +40,7 @@ func (d *disaggKV) Route(f *Fleet, r *Request) Decision {
 		if !b.Healthy || !d.prefill[i] {
 			continue
 		}
-		if c := kvCost(f, b, r, d.w); c < bestCost {
+		if c := kvCost(f, b, r, d.w, cachedBlocks(b, r, nil)); c < bestCost {
 			best, bestCost = b.Index, c
 		}
 	}

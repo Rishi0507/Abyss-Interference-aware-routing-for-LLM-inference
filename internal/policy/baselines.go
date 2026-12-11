@@ -330,6 +330,20 @@ func (p *cacheAware) Dispatched(f *Fleet, r *Request) {
 	p.trees[r.Backend].insert(r.Hashes, f.Now)
 }
 
+// cachedBlocks prefers the engine's cache; approx covers the gateway, which has none.
+func cachedBlocks(b *Backend, r *Request, approx *cacheAware) int {
+	if len(r.Hashes) == 0 {
+		return 0
+	}
+	if b.Match != nil {
+		return b.Match(r.Hashes)
+	}
+	if approx != nil {
+		return approx.trees[b.Index].match(r.Hashes)
+	}
+	return 0
+}
+
 type weighted struct {
 	hooks
 	named
@@ -397,19 +411,28 @@ type dynamo struct {
 	hooks
 	named
 	weight float64
+	approx *cacheAware
 }
 
 func (p *dynamo) Name() string { return p.nameOr("dynamo") }
 
+func (p *dynamo) ensure(f *Fleet) {
+	if p.approx == nil {
+		p.approx = newCacheAware(0)
+	}
+	p.approx.ensure(f)
+}
+
+func (p *dynamo) Dispatched(f *Fleet, r *Request) {
+	p.ensure(f)
+	p.approx.Dispatched(f, r)
+}
+
 // kvCost is Dynamo's KV router cost for placing r on b: w times the blocks
 // b must prefill plus the blocks active on b once r is added.
-func kvCost(f *Fleet, b *Backend, r *Request, w float64) float64 {
+func kvCost(f *Fleet, b *Backend, r *Request, w float64, overlap int) float64 {
 	bt := float64(max(f.BlockTokens, 1))
 	reqBlocks := math.Ceil(float64(r.Input) / bt)
-	overlap := 0
-	if b.Match != nil && len(r.Hashes) > 0 {
-		overlap = b.Match(r.Hashes)
-	}
 	active := reqBlocks
 	for _, x := range b.Inflight {
 		active += math.Ceil(float64(x.Input+x.Generated) / bt)
@@ -418,12 +441,13 @@ func kvCost(f *Fleet, b *Backend, r *Request, w float64) float64 {
 }
 
 func (p *dynamo) Route(f *Fleet, r *Request) Decision {
+	p.ensure(f)
 	best, bestCost := -1, math.Inf(1)
 	for _, b := range f.Backends {
 		if !b.Healthy {
 			continue
 		}
-		if c := kvCost(f, b, r, p.weight); c < bestCost {
+		if c := kvCost(f, b, r, p.weight, cachedBlocks(b, r, p.approx)); c < bestCost {
 			best, bestCost = b.Index, c
 		}
 	}

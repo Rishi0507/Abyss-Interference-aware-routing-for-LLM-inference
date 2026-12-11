@@ -209,7 +209,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Ready | |
-| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Ready | |
+| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | In progress | |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
@@ -479,3 +479,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D13 | 2026-12-11 | Freeze `abyss` after C1; improvements go into new policy names | G1 and G2 measure `abyss` on GPUs, and a later change would leave those runs measuring code the paper does not describe |
 | D14 | 2026-12-11 | S1, S3 and G4 proposed for Vidhi; S2, S4 and R2 for Rishi | Vidhi diagnosed C1; R2 must run on Rishi's machine (D7). Needs Vidhi's confirmation |
 | D15 | 2026-12-11 | On 2026-12-28, decide between POMACS on 2027-01-11 and a later deadline | If S1 to S4 are not solid by then, choose between the honest version now and a stronger version later, not in the last week |
+| D16 | 2026-12-11 | Without engine cache contents, `dynamo` and `sita` use a prefix tree of their own decisions, and GPU predictions run with `--precise-cache=false` | The gateway has no engine cache view, so on GPUs `dynamo` saw no cache hits and `sita` treated every prompt as uncached; the simulator gave them exact contents. Simulator results are unchanged (golden check with 10 policies) |
