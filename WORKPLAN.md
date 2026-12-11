@@ -288,6 +288,41 @@ on both, and compare `(policy, scale, attainment, ttft_p99, tpot_p99)`. Always p
 - Pass `--out results/gpu/<step>` (for example `g1`). The volume still holds GPU run 1 at its root, and without `--out` a launch would skip every policy run 1 measured and reuse its calibration.
 - Download with `modal volume get abyss-results /<step> <dir> --force` and copy into a new `results/gpu-<step>/` folder.
 
+### 8.7 GPU pre-launch checklist
+
+Every GPU run (G2, G3, G4) goes through these checks before launch, as G1 did. Each launch has budget for one attempt.
+
+**Code**
+
+1. Launch from a clean checkout of current `main` (for example a new worktree), never from a feature branch. Modal uploads the folder it is launched from.
+2. `git log` shows the fixes the run needs: C1 (#43), C2 (#42), `--out` and GPU type detection (#44), gateway cache view (#46).
+3. Every policy in the launch has a cache view without engine contents (D16): `llm-d`, `llm-d-sticky`, `llm-d-predicted`, `dynamo`, `sita` and `abyss` do. A new policy must fall back to its own prefix tree when `Backend.Match` is nil, with a unit test.
+4. If any routing code changed since the last GPU run, the golden check (section 8.4) prints `PASS` with every policy in the launch added to `--policies`.
+
+**Dry run**
+
+5. Against emulated servers on the laptop, with the launch's policies and both loads:
+   `DRY_RUN=1 OUT=results/gpu/<step>-dry POLICIES="..." SCALES="1 2" DURATION=120 sh scripts/gpu/run-all.sh`
+   Needs `./abyss` built and `traces/` fetched. Pass: every run finishes, 0 failed requests, `meta.json` written.
+
+**Account and storage**
+
+6. New account only: usage limit $30, spend limit $0, Hugging Face access to Llama 3.1 approved, `huggingface` secret created in your own terminal, then the smoke test (`--smoke`, about $1) finishes without errors.
+7. `modal secret list` shows `huggingface`.
+8. `modal volume ls abyss-results /<step>` returns "No such file or directory". Pass `--out results/gpu/<step>`; without it the launch resumes GPU run 1's files at the volume root.
+9. Remaining credit covers the run: 4 × H100 cost about $16 per hour in G1 (45 minutes for 4 policy runs), so estimate about 11 minutes per policy run at 1× and 2× plus 15 minutes of startup. The spend limit stops the run when credit runs out; finished policy runs stay in the volume and resume on relaunch with the same `--out`.
+10. Every launch includes `abyss` (D2).
+
+**Windows client**
+
+11. Set `MODAL_CONFIG_PATH` to the token file on D:, `MSYS_NO_PATHCONV=1` in Git Bash, and `PYTHONIOENCODING=utf-8` (the client prints characters the Windows console encoding rejects).
+
+**During and after the run**
+
+12. Do not relaunch while the app is running (`modal app list`). Check `meta.json` in the volume for the GPU type once calibration finishes.
+13. Download with `modal volume get abyss-results /<step> <dir> --force`, keep a copy outside the repo, and copy into `results/gpu-<step>/`; logs stay out (ignored).
+14. Check before committing: failed requests under 1%, `summary.json` has every policy at every load, and compare real with simulated attainment per policy.
+
 ## 9. Phase 3: Fixes
 
 ### G0 First GPU results and this plan (Rishi)
