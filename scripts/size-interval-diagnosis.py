@@ -20,6 +20,8 @@ EDGES = [4096, 16384, 32768, 65536]
 LABELS = ["<4k", "4k-16k", "16k-32k", "32k-64k", ">64k"]
 
 
+BIN = os.path.join(".", "abyss.exe" if os.name == "nt" else "abyss")
+
 def tuned_sita(preset):
     with open(f"results/tuned/{preset}.json") as f:
         return next(c["best"] for c in json.load(f)["choices"] if c["family"] == "sita")
@@ -39,7 +41,7 @@ def pct(a, b):
 
 def run(preset, scale, sita, tmp):
     rec, out = f"{tmp}/{preset}-{scale}.jsonl", f"{tmp}/{preset}-{scale}.json"
-    subprocess.run(["./abyss", "sim", "--preset", preset, "--policies", f"abyss,{sita}", "--scale", scale,
+    subprocess.run([BIN, "sim", "--preset", preset, "--policies", f"abyss,{sita}", "--scale", scale,
                     "--seeds", str(SEEDS), "--records", rec, "--out", out], check=True, stdout=subprocess.DEVNULL)
     with open(rec) as f:
         records = [json.loads(line) for line in f]
@@ -112,7 +114,7 @@ def separation(records, pols, cutoff):
 
 
 def main():
-    if not os.path.exists("abyss"):
+    if not os.path.exists(BIN):
         sys.exit("build ./abyss first: go build -o abyss ./cmd/abyss")
     with tempfile.TemporaryDirectory() as tmp:
         for preset in PRESETS:
