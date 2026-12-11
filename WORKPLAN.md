@@ -404,7 +404,7 @@ modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "
 
 ### G2 GPU run: Abyss, tuned size-interval, llm-d-sticky (Vidhi, Vidhi's Modal account)
 
-First launch on a new account: run the smoke test, `modal run scripts/gpu/modal_run.py --smoke` (1 GPU, about $1, writes to `results/gpu/smoke`). It checks the Hugging Face token and Llama 3.1 access, the Modal secret, the image build and the model download before the 4-GPU launch. Launch G2 only if it finishes without errors.
+Go through the pre-launch checklist in section 8.7 first. On a new account it includes the smoke test, `modal run scripts/gpu/modal_run.py --smoke` (1 GPU, about $1, writes to `results/gpu/smoke`). It checks the Hugging Face token and Llama 3.1 access, the Modal secret, the image build and the model download before the 4-GPU launch. Launch G2 only if it finishes without errors.
 
 ```sh
 modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2 --out results/gpu/g2
