@@ -3,7 +3,7 @@ set -e
 BIN=${BIN:-./abyss}
 PAR=${PAR:-3}
 SITA=$(python scripts/tuned-choice.py conversation-70b sita)
-POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,dynamo,preble,least-work,sita,$SITA"
+POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,llm-d-sticky,dynamo,preble,least-work,sita,$SITA"
 mkdir -p results/robustness
 run() {
   name=$1

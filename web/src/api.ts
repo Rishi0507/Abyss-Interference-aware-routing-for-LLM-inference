@@ -180,6 +180,7 @@ export const api = {
 
 export const policyColor: Record<string, string> = {
   "llm-d": "#2a78d6",
+  "llm-d-sticky": "#0f8fa8",
   dynamo: "#eb6834",
   sglang: "#1baf7a",
   abyss: "#b87a00",
@@ -205,6 +206,7 @@ export const policyLabel: Record<string, string> = {
   "llm-d-predicted": "llm-d predicted latency",
   preble: "Preble-style",
   "llm-d": "llm-d scorer",
+  "llm-d-sticky": "llm-d sticky until saturated",
   dynamo: "Dynamo KV router",
   sglang: "SGLang cache-aware",
   "round-robin": "Round robin",
@@ -223,7 +225,7 @@ export const policyLabel: Record<string, string> = {
   disagg: "Disaggregated prefill and decode",
 };
 
-export const policyOrder = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"];
+export const policyOrder = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d-sticky", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"];
 
 export const plotted = (p: string) => p in policyColor;
 

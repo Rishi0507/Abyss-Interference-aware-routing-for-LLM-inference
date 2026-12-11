@@ -35,7 +35,7 @@ func dispatchTo(p Policy, f *Fleet, r *Request, b int) {
 }
 
 func TestRegistryKnowsAllPolicies(t *testing.T) {
-	for _, n := range []string{"round-robin", "least-request", "p2c", "chwbl", "sglang", "llm-d", "dynamo", "abyss", "abyss-selfish"} {
+	for _, n := range []string{"round-robin", "least-request", "p2c", "chwbl", "sglang", "llm-d", "llm-d-sticky", "dynamo", "abyss", "abyss-selfish"} {
 		if _, err := New(n, 1); err != nil {
 			t.Errorf("%s: %v", n, err)
 		}
@@ -469,5 +469,67 @@ func TestAbyssCacheCostStopsFallingWithLooseObjectives(t *testing.T) {
 	}
 	if math.Abs(loose*DefaultAbyss().CacheSLOCap-tight) > 0.01*tight {
 		t.Fatalf("cache cost %.4f at an 8 s objective, want %.4f (capped at %.2f s)", loose, tight/DefaultAbyss().CacheSLOCap, DefaultAbyss().CacheSLOCap)
+	}
+}
+
+func stickyFleet(t *testing.T) *Fleet {
+	f := fleet(t, 2)
+	f.Backends[0].Match = func(h []uint64) int { return len(h) * 9 / 10 }
+	f.Backends[1].Match = func([]uint64) int { return 0 }
+	return f
+}
+
+func TestStickyStaysOnCachedReplicaBelowTau(t *testing.T) {
+	p, _ := New("llm-d-sticky:0.8,2000", 1)
+	f := stickyFleet(t)
+	h := make([]uint64, 10)
+	for i := 0; i < 10; i++ {
+		dispatchTo(p, f, request(int64(i), 0, 1000, h), 0)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 0 {
+		t.Fatalf("routed to %d with 1000 uncached tokens in flight, want the cached replica 0", d.Backend)
+	}
+}
+
+func TestStickyLeavesCachedReplicaAboveTau(t *testing.T) {
+	p, _ := New("llm-d-sticky:0.8,2000", 1)
+	f := stickyFleet(t)
+	h := make([]uint64, 10)
+	var rs []*Request
+	for i := 0; i < 21; i++ {
+		r := request(int64(i), 0, 1000, h)
+		dispatchTo(p, f, r, 0)
+		rs = append(rs, r)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 1 {
+		t.Fatalf("routed to %d with 2100 uncached tokens in flight, want replica 1", d.Backend)
+	}
+	for _, r := range rs {
+		p.FirstToken(f, r)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 0 {
+		t.Fatalf("routed to %d after every prefill finished, want the cached replica 0", d.Backend)
+	}
+}
+
+func TestStickyPicksLowestTokenLoadWithoutMatch(t *testing.T) {
+	p, _ := New("llm-d-sticky", 1)
+	f := fleet(t, 3)
+	dispatchTo(p, f, request(1, 0, 4000, nil), 0)
+	dispatchTo(p, f, request(2, 0, 1000, nil), 2)
+	if d := p.Route(f, request(3, 0, 500, nil)); d.Backend != 1 {
+		t.Fatalf("routed to %d, want the idle replica 1", d.Backend)
+	}
+	dispatchTo(p, f, request(4, 0, 2000, nil), 1)
+	if d := p.Route(f, request(5, 0, 500, nil)); d.Backend != 2 {
+		t.Fatalf("routed to %d, want replica 2 with the fewest uncached tokens", d.Backend)
+	}
+}
+
+func TestStickyRejectsBadParameters(t *testing.T) {
+	for _, s := range []string{"llm-d-sticky:1.5,100", "llm-d-sticky:0.8,-1", "llm-d-sticky:0.8"} {
+		if _, err := New(s, 1); err == nil {
+			t.Errorf("%s should fail", s)
+		}
 	}
 }

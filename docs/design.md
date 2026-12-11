@@ -153,17 +153,17 @@ Each decision runs two forks per candidate, so its cost grows linearly with flee
 
 A comparison is only meaningful if no policy sees something it could not see in production.
 
-| Signal | Abyss | Selfish twin | llm-d predicted | llm-d | Dynamo | SGLang | Preble-style | Size-interval, least work | Classic |
-|---|---|---|---|---|---|---|---|---|---|
-| Prompt block hashes | yes | yes | yes | yes | yes | yes | yes | yes | no |
-| Prompt length | yes | yes | yes | no | yes | no | yes | yes | no |
-| Requests in flight per backend | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| First token, token count and timing per stream | yes | yes | yes | no | no | no | final count only | first token only | no |
-| Engine queue length and KV utilization (scraped) | no | no | no | yes | no | no | no | no | no |
-| Exact engine prefix cache contents (KV events) | no | no | yes | yes | yes | no | no | yes | no |
-| Accelerator and model of each backend | yes | yes | yes | no | no | no | yes | yes | no |
-| True output length | no | no | no | no | no | no | no | no | no |
-| True engine speed | no | no | no | no | no | no | no | no | no |
+| Signal | Abyss | Selfish twin | llm-d sticky | llm-d predicted | llm-d | Dynamo | SGLang | Preble-style | Size-interval, least work | Classic |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Prompt block hashes | yes | yes | yes | yes | yes | yes | yes | yes | yes | no |
+| Prompt length | yes | yes | yes | yes | no | yes | no | yes | yes | no |
+| Requests in flight per backend | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| First token, token count and timing per stream | yes | yes | first token only | yes | no | no | no | final count only | first token only | no |
+| Engine queue length and KV utilization (scraped) | no | no | no | no | yes | no | no | no | no | no |
+| Exact engine prefix cache contents (KV events) | no | no | yes | yes | yes | yes | no | no | yes | no |
+| Accelerator and model of each backend | yes | yes | no | yes | no | no | no | yes | yes | no |
+| True output length | no | no | no | no | no | no | no | no | no | no |
+| True engine speed | no | no | no | no | no | no | no | no | no | no |
 
 Abyss needs no engine instrumentation. Its cache view is reconstructed from its own twin and can drift from the real cache, while llm-d and Dynamo are given the exact cache state with no lag.
 
