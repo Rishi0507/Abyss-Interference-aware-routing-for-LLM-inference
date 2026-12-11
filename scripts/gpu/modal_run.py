@@ -44,9 +44,9 @@ def run(env: dict, gpus: int):
 
 
 @app.local_entrypoint()
-def main(policies: str = "", scales: str = "", duration: str = "", smoke: bool = False, hours: float = 2.0, gpu: str = "H100"):
+def main(policies: str = "", scales: str = "", duration: str = "", smoke: bool = False, hours: float = 2.0, gpu: str = "H100", out: str = ""):
     gpus = 4
-    env = {k: v for k, v in {"POLICIES": policies, "SCALES": scales, "DURATION": duration}.items() if v}
+    env = {k: v for k, v in {"POLICIES": policies, "SCALES": scales, "DURATION": duration, "OUT": out}.items() if v}
     if smoke:
         gpus = 1
         env = {"POLICIES": "abyss", "SCALES": "1", "DURATION": "60", "OUT": "results/gpu/smoke"}

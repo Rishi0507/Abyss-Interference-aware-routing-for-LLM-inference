@@ -5,7 +5,7 @@ PAR=${PAR:-3}
 mkdir -p results/sensitivity
 for preset in ${PRESETS:-conversation-70b toolagent-70b}; do
   SITA=$(python scripts/tuned-choice.py "$preset" sita)
-  POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,dynamo,preble,round-robin,least-work,sita,sita:16384,1,sita:32768,1,$SITA"
+  POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,llm-d-sticky,dynamo,preble,round-robin,least-work,sita,sita:16384,1,sita:32768,1,$SITA"
   run() {
     name=$1
     shift
@@ -21,7 +21,7 @@ for preset in ${PRESETS:-conversation-70b toolagent-70b}; do
 done
 for preset in ${SCALE_PRESETS:-conversation-70b toolagent-70b agent-8b mixed-hetero}; do
   SITA=$(python scripts/tuned-choice.py "$preset" sita)
-  POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,dynamo,preble,round-robin,least-work,sita,sita:16384,1,sita:32768,1,$SITA"
+  POLICIES="abyss,abyss-selfish,llm-d-predicted,llm-d,llm-d-sticky,dynamo,preble,round-robin,least-work,sita,sita:16384,1,sita:32768,1,$SITA"
   for m in 1 2 4 8; do
     $BIN bench --preset "$preset" --seeds 3 --scales 0.75,1 --timeline=false --parallel "$PAR" \
       --policies "$POLICIES" --slo-ttft-scale "$m" --out "results/sensitivity/$preset-ttft-scale-$m.json"

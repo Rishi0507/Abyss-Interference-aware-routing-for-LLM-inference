@@ -86,7 +86,7 @@ modal volume get abyss-results / results/gpu
 
 Run `modal run scripts/gpu/modal_run.py --smoke` first: one GPU, one policy, a 60-second replay, stopped after 45 minutes at most, about $1. It exercises the image, the model download, vLLM, calibration, the gateway and the load generator, and writes to `results/gpu/smoke` so the full run starts clean.
 
-Every launch stops after `--hours` (default 2) and is never retried. Pass `--policies`, `--scales` or `--duration` to shorten the run, for example `--policies "llm-d-predicted sita:24576,1 abyss abyss-pool:24576,1"`, and `--hours 4.5` for the full run. `--gpu A100-80GB` selects another GPU type. Billing covers the GPUs for the whole run, including model download, server restarts and calibration. To cap charges, set the workspace spend limit to $0 under Usage & billing; Modal then stops workloads that would cost more than the remaining credits.
+Every launch stops after `--hours` (default 2) and is never retried. Pass `--policies`, `--scales` or `--duration` to shorten the run, for example `--policies "llm-d-predicted sita:24576,1 abyss abyss-pool:24576,1"`, and `--hours 4.5` for the full run. `--gpu A100-80GB` selects another GPU type. `--out results/gpu/<name>` writes to a subfolder of the volume, so the launch neither resumes from nor overwrites an earlier run; download it with `modal volume get abyss-results /<name> <dir>`. Billing covers the GPUs for the whole run, including model download, server restarts and calibration. To cap charges, set the workspace spend limit to $0 under Usage & billing; Modal then stops workloads that would cost more than the remaining credits.
 
 | Run | Policy and load runs | Estimated time | H100 GPU-hours |
 |---|---|---|---|

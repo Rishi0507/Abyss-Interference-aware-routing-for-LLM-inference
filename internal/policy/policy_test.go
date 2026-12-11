@@ -35,7 +35,7 @@ func dispatchTo(p Policy, f *Fleet, r *Request, b int) {
 }
 
 func TestRegistryKnowsAllPolicies(t *testing.T) {
-	for _, n := range []string{"round-robin", "least-request", "p2c", "chwbl", "sglang", "llm-d", "dynamo", "abyss", "abyss-selfish"} {
+	for _, n := range []string{"round-robin", "least-request", "p2c", "chwbl", "sglang", "llm-d", "llm-d-sticky", "dynamo", "abyss", "abyss-selfish"} {
 		if _, err := New(n, 1); err != nil {
 			t.Errorf("%s: %v", n, err)
 		}
@@ -428,5 +428,125 @@ func TestDisaggKVRejectsBadParameters(t *testing.T) {
 	p, _ := New("disagg-kv:4,1", 1)
 	if d := p.Route(fleet(t, 4), request(1, 0, 100, nil)); d.Action != Reject {
 		t.Fatalf("disagg-kv:4,1 on 4 replicas got %v", d.Action)
+	}
+}
+
+func cacheCostAt(t *testing.T, slo float64) float64 {
+	t.Helper()
+	f := fleet(t, 1)
+	f.Backends[0].EngineCfg.KVTokenOverride = 4096
+	p := explainAbyss(false)
+	hashes := make([]uint64, 50)
+	for i := range hashes {
+		hashes[i] = uint64(i + 1)
+	}
+	for k := 0; k < 3; k++ {
+		f.Now = float64(k)
+		w := request(int64(k+1), f.Now, 50*64, hashes)
+		w.TTFTSLO = slo
+		dispatchTo(p, f, w, 0)
+		w.FirstAt, w.LastAt, w.Generated = f.Now+0.5, f.Now+0.5, 1
+		p.FirstToken(f, w)
+		w.Done, w.DoneAt = true, f.Now+0.6
+		f.Backends[0].Remove(w)
+		f.Now += 0.6
+		p.Finished(f, w)
+	}
+	other := make([]uint64, 50)
+	for i := range other {
+		other[i] = uint64(1000 + i)
+	}
+	f.Now = 3
+	q := request(9, 3, 50*64, other)
+	q.TTFTSLO = slo
+	return p.Route(f, q).Costs[0].Cache
+}
+
+func TestAbyssCacheCostStopsFallingWithLooseObjectives(t *testing.T) {
+	tight, loose := cacheCostAt(t, 1), cacheCostAt(t, 8)
+	if tight <= 0 {
+		t.Fatalf("expected evictions to cost something, got %.4f", tight)
+	}
+	if math.Abs(loose*DefaultAbyss().CacheSLOCap-tight) > 0.01*tight {
+		t.Fatalf("cache cost %.4f at an 8 s objective, want %.4f (capped at %.2f s)", loose, tight/DefaultAbyss().CacheSLOCap, DefaultAbyss().CacheSLOCap)
+	}
+}
+
+func stickyFleet(t *testing.T) *Fleet {
+	f := fleet(t, 2)
+	f.Backends[0].Match = func(h []uint64) int { return len(h) * 9 / 10 }
+	f.Backends[1].Match = func([]uint64) int { return 0 }
+	return f
+}
+
+func TestStickyStaysOnCachedReplicaBelowTau(t *testing.T) {
+	p, _ := New("llm-d-sticky:0.8,2000", 1)
+	f := stickyFleet(t)
+	h := make([]uint64, 10)
+	for i := 0; i < 10; i++ {
+		dispatchTo(p, f, request(int64(i), 0, 1000, h), 0)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 0 {
+		t.Fatalf("routed to %d with 1000 uncached tokens in flight, want the cached replica 0", d.Backend)
+	}
+}
+
+func TestStickyLeavesCachedReplicaAboveTau(t *testing.T) {
+	p, _ := New("llm-d-sticky:0.8,2000", 1)
+	f := stickyFleet(t)
+	h := make([]uint64, 10)
+	var rs []*Request
+	for i := 0; i < 21; i++ {
+		r := request(int64(i), 0, 1000, h)
+		dispatchTo(p, f, r, 0)
+		rs = append(rs, r)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 1 {
+		t.Fatalf("routed to %d with 2100 uncached tokens in flight, want replica 1", d.Backend)
+	}
+	for _, r := range rs {
+		p.FirstToken(f, r)
+	}
+	if d := p.Route(f, request(99, 0, 1000, h)); d.Backend != 0 {
+		t.Fatalf("routed to %d after every prefill finished, want the cached replica 0", d.Backend)
+	}
+}
+
+func TestStickyPicksLowestTokenLoadWithoutMatch(t *testing.T) {
+	p, _ := New("llm-d-sticky", 1)
+	f := fleet(t, 3)
+	dispatchTo(p, f, request(1, 0, 4000, nil), 0)
+	dispatchTo(p, f, request(2, 0, 1000, nil), 2)
+	if d := p.Route(f, request(3, 0, 500, nil)); d.Backend != 1 {
+		t.Fatalf("routed to %d, want the idle replica 1", d.Backend)
+	}
+	dispatchTo(p, f, request(4, 0, 2000, nil), 1)
+	if d := p.Route(f, request(5, 0, 500, nil)); d.Backend != 2 {
+		t.Fatalf("routed to %d, want replica 2 with the fewest uncached tokens", d.Backend)
+	}
+}
+
+func TestStickyRejectsBadParameters(t *testing.T) {
+	for _, s := range []string{"llm-d-sticky:1.5,100", "llm-d-sticky:0.8,-1", "llm-d-sticky:0.8"} {
+		if _, err := New(s, 1); err == nil {
+			t.Errorf("%s should fail", s)
+		}
+	}
+}
+
+func TestGatewayRoutersFollowTheirOwnCacheView(t *testing.T) {
+	h := make([]uint64, 20)
+	for i := range h {
+		h[i] = uint64(i + 1)
+	}
+	for _, name := range []string{"dynamo", "least-work", "sita"} {
+		p, _ := New(name, 1)
+		f := fleet(t, 4)
+		w := request(1, 0, 20*64, h)
+		dispatchTo(p, f, w, 2)
+		f.Backends[2].Remove(w)
+		if d := p.Route(f, request(2, 1, 20*64, h)); d.Backend != 2 {
+			t.Errorf("%s routed a repeated prompt to %d without engine cache contents, want 2", name, d.Backend)
+		}
 	}
 }

@@ -66,7 +66,7 @@ func (d *disagg) Route(f *Fleet, r *Request) Decision {
 		if !b.Healthy || !d.prefill[i] {
 			continue
 		}
-		if w := prefillWork(b, r, bt) * d.ppt[i]; w < bestW {
+		if w := prefillWork(b, r, bt, cachedBlocks(b, r, nil)) * d.ppt[i]; w < bestW {
 			best, bestW = i, w
 		}
 	}
