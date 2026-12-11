@@ -232,6 +232,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | In review | |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
+| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | In progress | |
+| S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | In review | #51 |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
@@ -458,6 +460,24 @@ Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero. These steps f
 
 **Done when:** merged. Unblocks R2 (with S3).
 
+### S5 Comparison with PARK (Rishi)
+
+PARK (arXiv 2611.34584, November 2026) prices compute and memory with dual variables from a fluid model to route multi-turn sessions and retain KV cache, evaluated on up to 128 H200 GPUs. Reviewers will compare Abyss with it.
+
+1. Read the paper and list where Abyss and PARK differ: what is priced (per-request externality on co-located requests against fleet-level dual prices), the objective, the time scale, and what each needs to know.
+2. Add PARK to related work in `scripts/build_paper.py` and to the references, and one sentence in the introduction if the overlap needs it.
+3. If PARK's design suggests a baseline that fits the simulator, note it as a candidate for G3 or a later round. Do not add it before R2.
+
+**Done when:** merged.
+
+### S6 Formal statements for S2 (Rishi)
+
+1. Write section 7.1 of `docs/theory.md` as numbered statements with proofs: the delay bound under chunked prefill, the saturation bound `ext_r(q) <= M_r`, and the placement of a lost prompt. State each assumption.
+2. Carry the statements into the paper with the proofs in the appendix.
+3. Same branch and PR as S2 (#51).
+
+**Done when:** merged with S2.
+
 ### R2 10-seed rerun (Rishi)
 
 1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results. `run-tuning.sh` now includes the `abyss-pool` family (#50); update the report and paper text that says `abyss-pool` inherits the size-interval cutoff, and use its own tuned setting in the hybrid section.
@@ -535,3 +555,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D16 | 2026-12-11 | Without engine cache contents, `dynamo` and `sita` use a prefix tree of their own decisions, and GPU predictions run with `--precise-cache=false` | The gateway has no engine cache view, so on GPUs `dynamo` saw no cache hits and `sita` treated every prompt as uncached; the simulator gave them exact contents. Simulator results are unchanged (golden check with 10 policies) |
 | D17 | 2026-12-11 | Tune `abyss-pool` as its own family; keep `abyss-pool-auto` as a documented negative result | Held out, tuned `abyss-pool` beats tuned size-interval in 7 of 8 cases. The equal-load cutoff sits 1.3 to 1.9 times above the best cutoff on every workload, and no single correction factor is safe |
 | D18 | 2026-12-12 | S2 states the separation condition through lost prompts, not the slack of present requests | A long prompt that will miss everywhere goes to the replica whose requests already miss (77% to 96% at 1x, chance 25%); the slack of present requests does not predict the load threshold on the two 70B traces |
+| D19 | 2026-12-12 | Add S5 (PARK comparison) and S6 (formal statements for S2) | PARK is the closest published work and reviewers will compare with it; proofs raise the theory's weight at POMACS |
