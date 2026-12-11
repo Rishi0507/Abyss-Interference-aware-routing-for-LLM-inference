@@ -44,10 +44,11 @@ func Families(replicas int) []Family {
 			st = append(st, fmt.Sprintf("llm-d-sticky:%g,%d", a, tau))
 		}
 	}
-	var si []string
+	var si, ap []string
 	for _, c := range []int{4, 8, 12, 16, 24, 32, 40, 48, 64, 80} {
 		for _, n := range []int{1, 2, 3, 4, 5, 6} {
 			si = append(si, fmt.Sprintf("sita:%d,%d", c*1024, n))
+			ap = append(ap, fmt.Sprintf("abyss-pool:%d,%d", c*1024, n))
 		}
 	}
 	fams := []Family{
@@ -57,6 +58,7 @@ func Families(replicas int) []Family {
 		{Name: "chwbl", Default: "chwbl", Grid: ch},
 		{Name: "sita", Default: "sita", Grid: si},
 		{Name: "llm-d-sticky", Default: "llm-d-sticky", Grid: st},
+		{Name: "abyss-pool", Default: "abyss-pool", Grid: ap},
 	}
 	if replicas >= 2 {
 		var dis []string
