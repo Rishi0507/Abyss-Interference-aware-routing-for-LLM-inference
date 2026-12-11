@@ -50,6 +50,7 @@ type fleetFlags struct {
 	outScale *float64
 	maxOut   *int
 	hostGB   *float64
+	precise  *bool
 	kvTokens *int
 	maxSeqs  *int
 	maxLen   *int
@@ -101,6 +102,7 @@ func addFleetFlagsWith(fs *flag.FlagSet, rd resizeDefaults) *fleetFlags {
 		outScale: fs.Float64("output-scale", rd.outputScale, "output length multiplier"),
 		maxOut:   fs.Int("max-output", rd.maxOutput, "cap on output tokens per request (0 = none)"),
 		hostGB:   fs.Float64("host-gb", -1, "override: host DRAM KV offload capacity per GPU in GB (0 disables offload)"),
+		precise:  fs.Bool("precise-cache", true, "give routers the engines' exact cache contents; false matches the gateway, which has none"),
 		kvTokens: fs.Int("kv-tokens", 0, "override: KV cache capacity per replica in tokens"),
 		maxSeqs:  fs.Int("max-num-seqs", 0, "override: scheduler limit on running sequences"),
 		maxLen:   fs.Int("max-model-len", 0, "override: longest prompt plus output a replica accepts"),
@@ -205,6 +207,9 @@ func (f *fleetFlags) resolve() (experiment.Preset, error) {
 	}
 	if *f.hostGB >= 0 {
 		p.Cluster.Engine.HostGBPerGPU = *f.hostGB
+	}
+	if !*f.precise {
+		p.Cluster.Precise = false
 	}
 	if *f.kvTokens > 0 {
 		p.Cluster.Engine.KVTokenOverride = *f.kvTokens

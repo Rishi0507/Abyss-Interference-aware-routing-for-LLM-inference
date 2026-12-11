@@ -24,6 +24,7 @@ type sita struct {
 	long   int
 	pool   []bool
 	ppt    []float64
+	approx *cacheAware
 }
 
 func (p *sita) Name() string {
@@ -81,7 +82,7 @@ func slowestPrefill(ppt []float64, k int) []bool {
 	return pool
 }
 
-func prefillWork(b *Backend, r *Request, bt int) float64 {
+func prefillWork(b *Backend, r *Request, bt, hit int) float64 {
 	tokens := 0.0
 	for _, x := range b.Inflight {
 		if x.FirstAt < 0 {
@@ -90,15 +91,12 @@ func prefillWork(b *Backend, r *Request, bt int) float64 {
 			tokens += 64
 		}
 	}
-	hit := 0
-	if b.Match != nil && len(r.Hashes) > 0 {
-		hit = b.Match(r.Hashes)
-	}
 	return tokens + float64(max(r.Input-hit*bt, 1))
 }
 
 func (p *sita) Route(f *Fleet, r *Request) Decision {
 	p.ensure(f)
+	p.ensureApprox(f)
 	long := p.cutoff > 0 && r.Input > p.cutoff
 	bt := max(f.BlockTokens, 1)
 	best, bestW := -1, math.Inf(1)
@@ -107,7 +105,7 @@ func (p *sita) Route(f *Fleet, r *Request) Decision {
 			if !b.Healthy || pass == 0 && p.cutoff > 0 && p.pool[i] != long {
 				continue
 			}
-			if w := prefillWork(b, r, bt) * p.ppt[i]; w < bestW {
+			if w := prefillWork(b, r, bt, cachedBlocks(b, r, p.approx)) * p.ppt[i]; w < bestW {
 				best, bestW = i, w
 			}
 		}
@@ -116,4 +114,16 @@ func (p *sita) Route(f *Fleet, r *Request) Decision {
 		return Decision{Action: Reject, Reason: "no healthy backend"}
 	}
 	return dispatch(best)
+}
+
+func (p *sita) ensureApprox(f *Fleet) {
+	if p.approx == nil {
+		p.approx = newCacheAware(0)
+	}
+	p.approx.ensure(f)
+}
+
+func (p *sita) Dispatched(f *Fleet, r *Request) {
+	p.ensureApprox(f)
+	p.approx.Dispatched(f, r)
 }
