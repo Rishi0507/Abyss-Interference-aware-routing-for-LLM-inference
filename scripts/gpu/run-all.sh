@@ -2,6 +2,9 @@
 set -e
 . scripts/gpu/env.sh
 mkdir -p "$OUT"
+GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader 2> /dev/null | head -n 1 || true)
+printf '{"gpu": "%s", "gpus": %s, "model": "%s", "preset": "%s", "duration_s": %s}\n' \
+  "${GPU_NAME:-emulated}" "$GPUS" "$MODEL" "$PRESET" "$DURATION" > "$OUT/meta.json"
 if [ ! -s "$OUT/gateway.json" ]; then
   sh scripts/gpu/stop-vllm.sh
   sh scripts/gpu/start-vllm.sh
