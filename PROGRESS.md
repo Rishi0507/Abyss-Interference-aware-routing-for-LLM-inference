@@ -12,15 +12,15 @@ Updated on 2026-12-11.
 | 3 | GPU prep: `--out` and GPU type detection (#44) | Rishi | none | Done | Good: GPU run 1 data stays untouched |
 | 3 | Phase 4b plan (#45) | Rishi | none | Done | Good: size-interval gap planned, `abyss` frozen (D13) |
 | 4 | Gateway cache view for `dynamo` and `sita` (#46) | Rishi | none | Done | Very good: Dynamo would have run cache-blind on GPUs (D16) |
-| 5 | R1 full results rerun (#47) | Rishi | C1, C2 | In review (Vidhi) | Good: Abyss up to 1.5 points higher, 0 unexpected changes |
+| 5 | R1 full results rerun (#47) | Rishi | C1, C2 | Done | Good: Abyss up to 1.5 points higher, 0 unexpected changes |
 | 5 | G1 GPU run: Abyss and Dynamo (#48) | Rishi | C1, #46 | Done | Very good: Abyss leads by 13.6 points at 1× and 76.0 at 2×, 0 failed of 7,000 |
 | 6 | G2 GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | C1, C2, #46 | Ready | Necessary |
-| 6 | S1 size-interval diagnosis | Vidhi | none | In review (Rishi) | Good: the gap is mostly by construction (size-interval gives up on long prompts); two costs Abyss prices too low feed S2 and S4 |
+| 6 | S1 size-interval diagnosis (#49) | Vidhi | none | Done | Very good: size-interval meets 0.0% to 0.1% of prompts above its cutoff (10% to 15% of requests) to keep its short pool clean; Abyss underprices long prefills with spare capacity and gives the fastest GPUs to the longest prompts on mixed-hetero. Confirmed on Rishi's machine |
 | 6 | S3 traffic-shift experiment | Vidhi | none | Ready | Necessary |
-| 6 | S4 self-tuning `abyss-pool` | Rishi | none | Ready | Optional strength |
-| 6 | W1 GPU section in report and paper | Rishi | R1, G1, G2 | In progress | Text and report code can proceed |
-| 7 | S2 pricing argument for size separation | Rishi | S1 | Blocked | Strongly helps; G1 shows Abyss separating long prompts on its own |
-| 8 | R2 10-seed rerun | Rishi | R1, S3, S4 | Blocked | Necessary |
+| 6 | S4 self-tuning `abyss-pool` (#50) | Rishi | none | Done | Very good: tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases (+2.1 to +10.3; -3.1 on mixed-hetero at 1×). Bad: the self-tuning equal-load cutoff falls 3 to 16 points short (D17) |
+| 6 | W1 GPU section in report and paper | Rishi | R1, G1, G2 | In progress | Good: report shows GPU run 1 and G1; waits for G2 |
+| 7 | S2 pricing argument for size separation | Rishi | S1 | Ready | Strongly helps; G1 shows Abyss separating long prompts on its own |
+| 8 | R2 10-seed rerun | Rishi | R1, S3, S4 | Blocked (S3) | Necessary; adds the `abyss-pool` tuning family |
 | 9 | W2 baseline and limitation text | Vidhi | W1, S1 | Blocked | Necessary |
 | 10 | Checkpoint: POMACS on 2027-01-11 or a later deadline (2026-12-28, D15) | Both | S1 to S4, R2 | Not started | Decision |
 | 11 | W3 final check and arXiv (2026-12-30) | Vidhi | W2, S2, R2 | Blocked | |

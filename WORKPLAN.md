@@ -68,11 +68,11 @@ Checked on 2026-12-11.
 
 | Item | State |
 |---|---|
-| `main` | PR #48 merged. CI green |
+| `main` | PR #50 merged. CI green |
 | Merged since Phase 2 | #39 objective sensitivity, #40 `disagg-kv`, #41 GPU run 1 (G0), #42 `llm-d-sticky` (C2), #43 objective fix (C1), #44 `--out` and GPU type detection, #45 Phase 4b plan, #46 gateway cache view for `dynamo` and `sita` (D16), #48 GPU run G1 |
-| Results in `results/` | From the 2026-12-02 rerun. R1 (PR #47, in review) replaces them with C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv` |
+| Results in `results/` | From R1 (#47, 2026-12-11): C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv`. They do not yet include the `abyss-pool` tuning family (#50); R2 adds it |
 | GPU | GPU run 1 (`results/gpu/`) and G1 (`results/gpu-g1/`) done (section 3). G2 is ready on Vidhi's account |
-| Known weakness | Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero (Phase 4b). C1 fixed the loose-objective drop on agent-8b |
+| Known weakness | Tuned size-interval beats plain Abyss on toolagent-70b and mixed-hetero (Phase 4b). Tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases, all but mixed-hetero at 1x (#50) |
 | Modal credit | Rishi about $2 until 2027-01-01. Vidhi $30 |
 | Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
 
@@ -224,14 +224,14 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
-| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | In review | #47 |
+| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Merged | #47 |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
-| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | In review | |
-| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Blocked | |
+| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
+| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Ready | |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
-| S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Ready | |
+| S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
@@ -460,7 +460,7 @@ Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero. These steps f
 
 ### R2 10-seed rerun (Rishi)
 
-1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results.
+1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results. `run-tuning.sh` now includes the `abyss-pool` family (#50); update the report and paper text that says `abyss-pool` inherits the size-interval cutoff, and use its own tuned setting in the hybrid section.
 2. Report 95% confidence intervals in the headline tables; differences inside them are ties.
 3. `report.py` and `build_paper.py`; compare with R1: only seed counts, intervals, new policies and timing may change.
 
@@ -533,3 +533,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D14 | 2026-12-11 | S1, S3 and G4 proposed for Vidhi; S2, S4 and R2 for Rishi | Vidhi diagnosed C1; R2 must run on Rishi's machine (D7). Needs Vidhi's confirmation |
 | D15 | 2026-12-11 | On 2026-12-28, decide between POMACS on 2027-01-11 and a later deadline | If S1 to S4 are not solid by then, choose between the honest version now and a stronger version later, not in the last week |
 | D16 | 2026-12-11 | Without engine cache contents, `dynamo` and `sita` use a prefix tree of their own decisions, and GPU predictions run with `--precise-cache=false` | The gateway has no engine cache view, so on GPUs `dynamo` saw no cache hits and `sita` treated every prompt as uncached; the simulator gave them exact contents. Simulator results are unchanged (golden check with 10 policies) |
+| D17 | 2026-12-11 | Tune `abyss-pool` as its own family; keep `abyss-pool-auto` as a documented negative result | Held out, tuned `abyss-pool` beats tuned size-interval in 7 of 8 cases. The equal-load cutoff sits 1.3 to 1.9 times above the best cutoff on every workload, and no single correction factor is safe |
