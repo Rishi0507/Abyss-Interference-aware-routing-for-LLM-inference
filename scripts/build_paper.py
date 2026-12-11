@@ -311,6 +311,11 @@ def build(D):
     A("<h3>6.6 Where the gain comes from</h3>")
     A(f"<p>{roles_eval(D)} ({F('replica-roles')}). The behavior resembles prefill and decode disaggregation {cite('distserve', 'splitwise')} and size-interval task assignment {cite('sita')}, here arising from prices rather than rules.</p>")
     A(fig("replica-roles", "Share of prefill and decode tokens per replica, conversation trace, first window, reference rate.", wide=True))
+    if D.sep:
+        lo = {p: {r["scale"]: r for r in D.sep["load"][p]} for p in D.sep["load"]}
+        ta, cv = lo["toolagent-70b"], lo["conversation-70b"]
+        bk = {b["bucket"]: b["on_most_lost"] for b in ta[1]["buckets"]}
+        A(f"<p><b>When prices separate long prompts.</b> A long prefill delays every request decoding on its replica by about its own prefill time, and the externality it can cause there is at most the number of requests on that replica still meeting their objectives. A prompt that will miss on every replica therefore goes to the replica whose requests are already missing, and that replica becomes a pool for long prompts; a prompt that can still be met goes where its own odds are best. Separation thus appears with load rather than with prompt length: the share of prompts of at least 32k tokens on the replica that takes most of them rises from {pct(ta[0.75]['conc'], 0)} at 0.75\u00d7 to {pct(ta[1]['conc'], 0)} at 1\u00d7 on the tool and agent trace, and from {pct(cv[0.75]['conc'], 0)} to {pct(cv[1]['conc'], 0)} on the conversation trace. At 1\u00d7, {pct(bk['>=64k'], 0)} of prompts above 64k tokens and {pct(bk['<16k'], 0)} of prompts below 16k go to the replica with the most requests that have already missed. Size-interval assignment isolates long prompts before any replica is lost; Abyss isolates them only afterwards{', which is why the two combine (Section 6.7)' if hy else ''}.</p>")
     lr = D.run("conversation-70b", "abyss", native(D.main["conversation-70b"]["points"]))
     if lr:
         lb = lr["summary"]["length_attainment"][-1]

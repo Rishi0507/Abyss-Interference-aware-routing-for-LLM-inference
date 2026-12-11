@@ -253,6 +253,7 @@ class Data:
         self.disagg = {p: load(os.path.join("disagg", p + ".json")) for p in PRESETS if exists(os.path.join("disagg", p + ".json"))}
         self.transfer = {g: load(os.path.join("disagg", f"transfer-{g}.json")) for g, _ in TRANSFER if exists(os.path.join("disagg", f"transfer-{g}.json"))}
         self.micro = load("microbench.json") if exists("microbench.json") else None
+        self.sep = load("separation.json") if exists("separation.json") else None
         cal = sorted(os.listdir(os.path.join(RES, "calibration"))) if os.path.isdir(os.path.join(RES, "calibration")) else []
         self.calib = load(os.path.join("calibration", cal[0])) if cal else None
 

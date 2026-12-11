@@ -229,7 +229,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
-| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Ready | |
+| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | In review | |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
@@ -534,3 +534,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D15 | 2026-12-11 | On 2026-12-28, decide between POMACS on 2027-01-11 and a later deadline | If S1 to S4 are not solid by then, choose between the honest version now and a stronger version later, not in the last week |
 | D16 | 2026-12-11 | Without engine cache contents, `dynamo` and `sita` use a prefix tree of their own decisions, and GPU predictions run with `--precise-cache=false` | The gateway has no engine cache view, so on GPUs `dynamo` saw no cache hits and `sita` treated every prompt as uncached; the simulator gave them exact contents. Simulator results are unchanged (golden check with 10 policies) |
 | D17 | 2026-12-11 | Tune `abyss-pool` as its own family; keep `abyss-pool-auto` as a documented negative result | Held out, tuned `abyss-pool` beats tuned size-interval in 7 of 8 cases. The equal-load cutoff sits 1.3 to 1.9 times above the best cutoff on every workload, and no single correction factor is safe |
+| D18 | 2026-12-12 | S2 states the separation condition through lost prompts, not the slack of present requests | A long prompt that will miss everywhere goes to the replica whose requests already miss (77% to 96% at 1x, chance 25%); the slack of present requests does not predict the load threshold on the two 70B traces |
