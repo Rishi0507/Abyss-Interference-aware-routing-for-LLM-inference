@@ -179,10 +179,10 @@ KV memory is managed in fixed-size pages and full prompt blocks are cached and e
 If $\pi_q$ exceeds the free pages $\phi_r$, the first $k = \lceil (\pi_q - \phi_r) / (b/p) \rceil$ blocks of the twin's LRU list are evicted. Each is valued by its reuse probability times its rebuild cost $c_b \kappa_p$:
 
 ```math
-K_r(q) = \frac{\eta}{\bar T} \sum_{i=1}^{k} \hat p(h_i)\; c_b\, \kappa_p, \qquad \eta = 1,
+K_r(q) = \frac{\eta}{\min(\bar T, T_{\max})} \sum_{i=1}^{k} \hat p(h_i)\; c_b\, \kappa_p, \qquad \eta = 1, \quad T_{\max} = 1.75\ \mathrm{s},
 ```
 
-where $\bar T$ is a moving average of the TTFT objectives seen, which puts $K_r$ on the same scale as the probabilities. For a block reused before, with moving-average reuse gap $g_h$ (floor 0.5 s), age $\alpha_h$ since its last use and the twin's measured residency $\theta$ from insertion to eviction,
+where $\bar T$ is a moving average of the TTFT objectives seen, which puts $K_r$ on the same scale as the probabilities. The cap $T_{\max}$ keeps $K_r$ from vanishing when the TTFT objective is loose: rebuilding evicted blocks still stalls decoding, and the TPOT objective does not loosen with it. For a block reused before, with moving-average reuse gap $g_h$ (floor 0.5 s), age $\alpha_h$ since its last use and the twin's measured residency $\theta$ from insertion to eviction,
 
 ```math
 \hat p(h) = e^{-\alpha_h / 3 g_h}\left(1 - e^{-\theta / g_h}\right).

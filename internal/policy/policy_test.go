@@ -430,3 +430,44 @@ func TestDisaggKVRejectsBadParameters(t *testing.T) {
 		t.Fatalf("disagg-kv:4,1 on 4 replicas got %v", d.Action)
 	}
 }
+
+func cacheCostAt(t *testing.T, slo float64) float64 {
+	t.Helper()
+	f := fleet(t, 1)
+	f.Backends[0].EngineCfg.KVTokenOverride = 4096
+	p := explainAbyss(false)
+	hashes := make([]uint64, 50)
+	for i := range hashes {
+		hashes[i] = uint64(i + 1)
+	}
+	for k := 0; k < 3; k++ {
+		f.Now = float64(k)
+		w := request(int64(k+1), f.Now, 50*64, hashes)
+		w.TTFTSLO = slo
+		dispatchTo(p, f, w, 0)
+		w.FirstAt, w.LastAt, w.Generated = f.Now+0.5, f.Now+0.5, 1
+		p.FirstToken(f, w)
+		w.Done, w.DoneAt = true, f.Now+0.6
+		f.Backends[0].Remove(w)
+		f.Now += 0.6
+		p.Finished(f, w)
+	}
+	other := make([]uint64, 50)
+	for i := range other {
+		other[i] = uint64(1000 + i)
+	}
+	f.Now = 3
+	q := request(9, 3, 50*64, other)
+	q.TTFTSLO = slo
+	return p.Route(f, q).Costs[0].Cache
+}
+
+func TestAbyssCacheCostStopsFallingWithLooseObjectives(t *testing.T) {
+	tight, loose := cacheCostAt(t, 1), cacheCostAt(t, 8)
+	if tight <= 0 {
+		t.Fatalf("expected evictions to cost something, got %.4f", tight)
+	}
+	if math.Abs(loose*DefaultAbyss().CacheSLOCap-tight) > 0.01*tight {
+		t.Fatalf("cache cost %.4f at an 8 s objective, want %.4f (capped at %.2f s)", loose, tight/DefaultAbyss().CacheSLOCap, DefaultAbyss().CacheSLOCap)
+	}
+}
