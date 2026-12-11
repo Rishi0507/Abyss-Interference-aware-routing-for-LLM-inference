@@ -14,9 +14,10 @@ This plan covers the work left before the POMACS submission: two fixes, a full r
 8. [Rules for every step](#8-rules-for-every-step)
 9. [Phase 3: Fixes](#9-phase-3-fixes)
 10. [Phase 4: Rerun and GPU runs](#10-phase-4-rerun-and-gpu-runs)
-11. [Phase 5: Paper and submission](#11-phase-5-paper-and-submission)
-12. [GPU budget](#12-gpu-budget)
-13. [Decision log](#13-decision-log)
+11. [Phase 4b: Size-interval gap](#11-phase-4b-size-interval-gap)
+12. [Phase 5: Paper and submission](#12-phase-5-paper-and-submission)
+13. [GPU budget](#13-gpu-budget)
+14. [Decision log](#14-decision-log)
 
 ## 1. Instructions for Claude
 
@@ -121,6 +122,7 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 | G3 | The GPU section covers two deployed routers and the strongest heuristic | GPU table with Abyss, llm-d predicted latency, Dynamo and tuned size-interval |
 | G4 | Every number in README, `docs/evaluation.md` and the paper comes from committed results | `report.py` and `build_paper.py` run clean on `main` |
 | G5 | POMACS submission by 2027-01-11 | Submission receipt |
+| G6 | Abyss matches tuned size-interval without per-workload tuning, or the paper states exactly where it does not | S1 to S4 and R2 |
 
 ### 4.2 Non-goals
 
@@ -133,10 +135,10 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 
 | Person | Owns | Reviews |
 |---|---|---|
-| Rishi | G0, R1, G1, W1, W4, all Modal runs on Rishi's account | C1, C2, W2 |
-| Vidhi | C1, C2, G2, W2, W3 | G0, W1 |
+| Rishi | G0, R1, G1, S2, S4, R2, W1, W4, all Modal runs on Rishi's account | C1, C2, S1, S3, W2 |
+| Vidhi | C1, C2, G2, S1, S3, G4, W2, W3 | G0, S2, S4, R2, W1 |
 
-Owners for C1 and C2 are proposed by Rishi and need Vidhi's confirmation (D6).
+Owners for C1 and C2 are proposed by Rishi and need Vidhi's confirmation (D6). The same holds for S1, S3 and G4 (D14).
 
 ## 6. Work flow
 
@@ -153,6 +155,14 @@ Owners for C1 and C2 are proposed by Rishi and need Vidhi's confirmation (D6).
 1. Rishi: R1, full results rerun.
 2. Rishi: G1, GPU run on Rishi's account (Abyss, Dynamo).
 3. Vidhi: G2, GPU run on Vidhi's account (Abyss, tuned size-interval, `llm-d-sticky`). G1 and G2 may run on the same day.
+
+**Phase 4b: Size-interval gap, alongside Phase 4**
+
+1. Vidhi: S1, diagnose why tuned size-interval beats Abyss on toolagent-70b and mixed-hetero.
+2. Rishi: S2, the pricing argument for when Abyss separates long prompts, after S1.
+3. Vidhi: S3, traffic-shift experiment. Rishi: S4, `abyss-pool` that picks its own cutoff. S3 and S4 may run alongside S1.
+4. Rishi: R2, 10-seed rerun of the headline tables and the S3 and S4 experiments.
+5. Optional, Vidhi: G4, GPU run on a workload where size-interval leads in the simulator, with January credit.
 
 **Phase 5: Paper and submission**
 
@@ -176,9 +186,14 @@ Owners for C1 and C2 are proposed by Rishi and need Vidhi's confirmation (D6).
 |---|---|
 | 2026-12-14 | C1 and C2 merged |
 | 2026-12-15 | R1 merged |
+| 2026-12-15 | S1 merged |
 | 2026-12-18 | G1 and G2 done |
+| 2026-12-21 | S3 and S4 merged |
+| 2026-12-23 | S2 merged |
+| 2026-12-26 | R2 merged |
 | 2026-12-27 | W1 and W2 merged |
-| 2026-12-28 | W3 done, arXiv |
+| 2026-12-28 | Checkpoint (D15): submit to POMACS on 2027-01-11 or move to a later deadline |
+| 2026-12-30 | W3 done, arXiv |
 | 2027-01-04 | POMACS abstract |
 | 2027-01-11 | POMACS paper |
 
@@ -197,8 +212,14 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Ready | |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
-| W2 | Baseline and limitation text | Vidhi | Rishi | W1 | `writeup-baselines` | Blocked | |
-| W3 | Final check | Vidhi | none | W2 | none | Blocked | |
+| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
+| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Blocked | |
+| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
+| S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Ready | |
+| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
+| G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
+| W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
+| W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
 | W4 | arXiv and POMACS submission | Rishi | none | W3 | none | Blocked | |
 | G3 | GPU repeat on a second window (optional) | Rishi | none | G1, G2 | none | Blocked | |
 
@@ -235,6 +256,7 @@ on both, and compare `(policy, scale, attainment, ttft_p99, tpot_p99)`. Always p
 
 - C2 must print `PASS`.
 - C1 changes `abyss` by design. Every other row, including `llm-d-predicted`, must match.
+- Every step after C1 must match every row, including `abyss` (D13).
 
 ### 8.5 Branches and commits
 
@@ -335,7 +357,7 @@ modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "
 modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2 --out results/gpu/g2
 ```
 
-- Use the tuned `sita` setting that R1 picks for the GPU configuration if it changed (`scripts/gpu/predict-heldout.sh`).
+- `sita:24576,1` stays: R1 does not run `scripts/gpu/predict-heldout.sh`, and on current `main` that script gives the same size-interval attainment as the committed `results/gpu-heldout/sim.json` (checked 2026-12-11). G2 does not wait for R1.
 - Estimated cost about $19 to $21 of $30.
 - Commit to `results/gpu-g2/` on branch `gpu-run-g2`; Rishi reviews.
 
@@ -347,7 +369,57 @@ modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d
 - Policies: `abyss llm-d-predicted dynamo`, 1× and 2×, about $20 after the credit renews on 2027-01-01.
 - Gives error bars for the GPU table. Skip if it would delay W4.
 
-## 11. Phase 5: Paper and submission
+## 11. Phase 4b: Size-interval gap
+
+Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero. These steps find out why, test whether Abyss's advantage is that it needs no tuning, and give the paper an argument for when pricing separates long prompts on its own. Under D13 none of them change `abyss`; new behavior goes into new policy names.
+
+### S1 Size-interval diagnosis (Vidhi)
+
+1. On toolagent-70b and mixed-hetero at 0.75× and 1×, compare Abyss with tuned size-interval per request: replica chosen by prompt length, cache hit rate, TTFT and TPOT misses, preemptions, and load on the slowest replicas.
+2. Say which effect explains the gap: a cost Abyss misprices, or an advantage that fixed pools have by construction.
+3. A short report in `docs/` with the tables and the conclusion. No change to `abyss`.
+
+**Done when:** merged. Unblocks S2 and feeds W2.
+
+### S2 Pricing argument for size separation (Rishi)
+
+1. From the cost model in `docs/theory.md` section 5, derive when the cheapest placement sends long prompts away from replicas serving short ones, as a condition on prefill size, chunk size and decode load.
+2. Check the condition against the simulator: the share of long prompts Abyss separates should follow it.
+3. Add the result to `docs/theory.md` and a paper subsection. If the condition does not hold up, record that in the decision log and drop the subsection.
+
+**Done when:** merged. Feeds W3.
+
+### S3 Traffic-shift experiment (Vidhi)
+
+1. Tune size-interval and `abyss-pool` on one traffic mix and run them, unchanged, on another: a change of preset, and a trace whose mix of prompt lengths shifts halfway through.
+2. Report Abyss, both tuned settings at their tuned values, and each re-tuned on the new mix.
+3. A new script `scripts/run-shift.sh` writing to `results/shift/`. Feature PRs still commit no results (section 8.2); R2 does.
+
+**Done when:** merged. Unblocks R2 (with S4).
+
+### S4 Self-tuning abyss-pool (Rishi)
+
+1. New policy `abyss-pool-auto`: `abyss-pool` that sets its cutoff online, for example from the prompt lengths whose placements Abyss's prices already separate.
+2. Unit tests for the cutoff update. Tuning family only if it gains parameters.
+3. PR body: `abyss-pool-auto` next to Abyss, tuned size-interval and tuned `abyss-pool` on all four presets, 3 seeds, 0.75× and 1×.
+
+**Done when:** merged. Unblocks R2 (with S3).
+
+### R2 10-seed rerun (Rishi)
+
+1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results.
+2. Report 95% confidence intervals in the headline tables; differences inside them are ties.
+3. `report.py` and `build_paper.py`; compare with R1: only seed counts, intervals, new policies and timing may change.
+
+**Done when:** merged. Feeds W3.
+
+### G4 GPU run on a size-interval workload (optional, Vidhi, January credit)
+
+1. First run `scripts/gpu/predict.sh` with `PRESET=toolagent-70b` on the GPU configuration. Go ahead only if the simulator puts tuned size-interval ahead of Abyss there.
+2. `modal run --detach scripts/gpu/modal_run.py --policies "abyss <tuned sita> <tuned abyss-pool>" --scales "1 2" --hours 1.5 --out results/gpu/g4`, with `PRESET=toolagent-70b` passed through `env.sh`.
+3. Commit to `results/gpu-g4/`; Rishi reviews. Skip if it would delay W4.
+
+## 12. Phase 5: Paper and submission
 
 ### W1 GPU section in report and paper (Rishi)
 
@@ -378,7 +450,7 @@ Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no
 2. POMACS abstract by 2027-01-04 and paper by 2027-01-11, in the POMACS template. Check the call for papers for anonymity and arXiv rules first.
 3. Delete `WORKPLAN.md` from `main` after submission.
 
-## 12. GPU budget
+## 13. GPU budget
 
 | Run | Account | Policies | Estimated cost | Status |
 |---|---|---|---|---|
@@ -387,10 +459,11 @@ Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no
 | G1 | Rishi | `abyss`, `dynamo` | ~$13 | Planned |
 | G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$19 to $21 | Planned |
 | G3 | Rishi, January credit | `abyss`, `llm-d-predicted`, `dynamo` | ~$20 | Optional |
+| G4 | Vidhi, January credit | `abyss`, tuned `sita`, tuned `abyss-pool` | ~$13 to $20 | Optional |
 
 The Starter plan includes $30 of credit per month per account. Do not create extra accounts for credit.
 
-## 13. Decision log
+## 14. Decision log
 
 | ID | Date | Decision | Reason |
 |---|---|---|---|
@@ -403,3 +476,6 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D7 | 2026-12-08 | Final numbers from Rishi's machine | Cross-machine floating-point differences up to about 1 point |
 | D8 | 2026-11-02 | Four commits with a co-author trailer stay as a known exception | No history rewrite |
 | D12 | 2026-12-11 | Accept C1 on its 10-seed results; the cache cost cap of 1.75 s is a constant tuned on agent-8b, and W2 states it | With 3 seeds, mixed-hetero at 0.75× (-2.3) and agent-8b at 4× objective, 1× load (0.1 below size-interval) sit inside seed noise of 3 to 5 points; with 10 seeds both pass |
+| D13 | 2026-12-11 | Freeze `abyss` after C1; improvements go into new policy names | G1 and G2 measure `abyss` on GPUs, and a later change would leave those runs measuring code the paper does not describe |
+| D14 | 2026-12-11 | S1, S3 and G4 proposed for Vidhi; S2, S4 and R2 for Rishi | Vidhi diagnosed C1; R2 must run on Rishi's machine (D7). Needs Vidhi's confirmation |
+| D15 | 2026-12-11 | On 2026-12-28, decide between POMACS on 2027-01-11 and a later deadline | If S1 to S4 are not solid by then, choose between the honest version now and a stronger version later, not in the last week |
