@@ -41,7 +41,7 @@ Each person runs Claude Code in their own clone. Claude follows these rules in e
 
 ### 1.3 Handoff message format
 
-At each event, Claude updates the step's row in the Status table (in the same PR when one exists), then prints this block as the last thing in its reply:
+At each event, Claude updates the step's row in the Status table and the matching row in [PROGRESS.md](PROGRESS.md), including its result rating (in the same PR when one exists), then prints this block as the last thing in its reply:
 
 ```text
 ==================== HANDOFF ====================
@@ -64,21 +64,21 @@ Still open:  <your own ready steps you can continue with, or "none">
 
 ## 2. Current state
 
-Checked on 2026-12-09.
+Checked on 2026-12-11.
 
 | Item | State |
 |---|---|
-| `main` | `67cb9da`, PR #40 merged. CI green |
-| Merged since Phase 2 | #39 objective sensitivity on all four workloads (`--slo-ttft-scale`), #40 cache-aware disaggregated baseline (`disagg-kv:P,w`) |
-| Results in `results/` | From the 2026-12-02 rerun. They do not yet include the `ttft-scale` sensitivity files or tuned `disagg-kv` |
-| GPU | First run done on Modal (section 3). Results on branch `gpu-run-1` (G0) |
-| Known weakness | Abyss loses attainment as the TTFT objective loosens on agent-8b (C1) |
-| Baseline gap | llm-d changed its default router in August 2026 ("sticky until saturated"); we implement only the older weighted blend (C2) |
+| `main` | PR #48 merged. CI green |
+| Merged since Phase 2 | #39 objective sensitivity, #40 `disagg-kv`, #41 GPU run 1 (G0), #42 `llm-d-sticky` (C2), #43 objective fix (C1), #44 `--out` and GPU type detection, #45 Phase 4b plan, #46 gateway cache view for `dynamo` and `sita` (D16), #48 GPU run G1 |
+| Results in `results/` | From the 2026-12-02 rerun. R1 (PR #47, in review) replaces them with C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv` |
+| GPU | GPU run 1 (`results/gpu/`) and G1 (`results/gpu-g1/`) done (section 3). G2 is ready on Vidhi's account |
+| Known weakness | Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero (Phase 4b). C1 fixed the loose-objective drop on agent-8b |
+| Modal credit | Rishi about $2 until 2027-01-01. Vidhi $30 |
 | Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
 
 ## 3. GPU results so far
 
-Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Mooncake conversation trace, one 10-minute window at 1× and 5 minutes at 2×, objectives TTFT 0.4 s + 0.06 s per 1k prompt tokens and TPOT 70 ms. Modal assigned H200 GPUs for a request of `H100` (vLLM reported 109.5 GiB of KV memory and 897,152 KV tokens per server).
+Setup for both runs: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Mooncake conversation trace, one 10-minute window at 1× and 5 minutes at 2×, objectives TTFT 0.4 s + 0.06 s per 1k prompt tokens and TPOT 70 ms. For GPU run 1, Modal assigned H200 GPUs for a request of `H100` (vLLM reported 109.5 GiB of KV memory and 897,152 KV tokens per server). G1 ran on 4 × H100 80GB HBM3.
 
 ### 3.1 Checks
 
@@ -88,7 +88,7 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 | Smoke test, 1 GPU | Pipeline ran end to end after pinning the image's packages (G0) |
 | Calibration, 4 servers | Fitted model median error 1.0%, 2.0%, 4.0%, 2.0% (default model 24% to 28%) |
 
-### 3.2 Attainment (share of requests meeting both objectives)
+### 3.2 GPU run 1 attainment (share of requests meeting both objectives)
 
 | Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -100,14 +100,30 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 - Abyss leads by 17.8 points at 1× and 68.9 points at 2×.
 - The simulator's mean absolute difference is 2.7 points at 1× and 6.3 at 2×. It underestimated Abyss and overestimated llm-d in every case.
 - Abyss's median TTFT prediction error is 14.8% at 1× (13% in the simulator) and 24.5% at 2×.
+- The simulator predicted run 1 with exact engine cache contents while the gateway had none (fixed in #46, D16). That may explain part of the overestimate for llm-d.
+
+### 3.2a G1 attainment (2026-12-11, 4 × H100)
+
+| Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1× | Abyss | 85.0% | 81.5% | +3.4 | 469 ms | 9.5 s | 20.8 ms | 294 ms | 0 | 0 |
+| 1× | Dynamo | 71.4% | 60.5% | +10.9 | 573 ms | 8.5 s | 23.1 ms | 281 ms | 0 | 0 |
+| 2× | Abyss | 79.4% | 75.3% | +4.1 | 449 ms | 29.4 s | 32.2 ms | 184 ms | 128 | 0 |
+| 2× | Dynamo | 3.4% | 4.9% | -1.5 | 24.0 s | 29.4 s | 78.1 ms | 268 ms | 84 | 0 |
+
+- Abyss leads by 13.6 points at 1× and 76.0 points at 2×. 0 failed requests of 7,000.
+- The simulator underestimated Abyss in all four real Abyss runs so far (run 1 and G1).
+- Abyss's median TTFT prediction error is 16.2% at 1× and 21.9% at 2×.
+- At 2× Abyss sent long prompts to one server without any cutoff: server 8003 took 232 requests with a median prompt of 38k tokens (56% above 32k), the other three about 500 each with a median of 6k to 8k (2% to 3% above 32k). Evidence for S2.
 
 ### 3.3 Caveats to state in the paper
 
 | Caveat | Severity |
 |---|---|
 | llm-d predicted latency is our reimplementation; its predictor is our replica model, not llm-d's XGBoost sidecar | Medium |
-| One run, one trace window, no error bars | Medium |
-| One configuration: 8B model, 4 H200s, one trace | Medium |
+| One run per router, one trace window, no error bars | Medium |
+| One configuration: 8B model, 4 GPUs (H200 for run 1, H100 for G1), one trace | Medium |
+| Dynamo is our reimplementation with its own prefix tree in the gateway (D16); the simulator underestimated it by 10.9 points at 1× | Medium |
 | The simulator is less accurate for llm-d (5 and 9 points) than for Abyss, always in llm-d's favor | Low |
 | 1 failed request of 1,750 at 2× | Very low |
 
@@ -208,8 +224,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
-| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | In review | |
-| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | In progress | |
+| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | In review | #47 |
+| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
@@ -271,6 +287,41 @@ on both, and compare `(policy, scale, attainment, ttft_p99, tpot_p99)`. Always p
 - Record the GPU type from `Available KV cache memory` in `logs/server-8001.log` (about 109.5 GiB on H200; less on H100).
 - Pass `--out results/gpu/<step>` (for example `g1`). The volume still holds GPU run 1 at its root, and without `--out` a launch would skip every policy run 1 measured and reuse its calibration.
 - Download with `modal volume get abyss-results /<step> <dir> --force` and copy into a new `results/gpu-<step>/` folder.
+
+### 8.7 GPU pre-launch checklist
+
+Every GPU run (G2, G3, G4) goes through these checks before launch, as G1 did. Each launch has budget for one attempt.
+
+**Code**
+
+1. Launch from a clean checkout of current `main` (for example a new worktree), never from a feature branch. Modal uploads the folder it is launched from.
+2. `git log` shows the fixes the run needs: C1 (#43), C2 (#42), `--out` and GPU type detection (#44), gateway cache view (#46).
+3. Every policy in the launch has a cache view without engine contents (D16): `llm-d`, `llm-d-sticky`, `llm-d-predicted`, `dynamo`, `sita` and `abyss` do. A new policy must fall back to its own prefix tree when `Backend.Match` is nil, with a unit test.
+4. If any routing code changed since the last GPU run, the golden check (section 8.4) prints `PASS` with every policy in the launch added to `--policies`.
+
+**Dry run**
+
+5. Against emulated servers on the laptop, with the launch's policies and both loads:
+   `DRY_RUN=1 OUT=results/gpu/<step>-dry POLICIES="..." SCALES="1 2" DURATION=120 sh scripts/gpu/run-all.sh`
+   Needs `./abyss` built and `traces/` fetched. Pass: every run finishes, 0 failed requests, `meta.json` written.
+
+**Account and storage**
+
+6. New account only: usage limit $30, spend limit $0, Hugging Face access to Llama 3.1 approved, `huggingface` secret created in your own terminal, then the smoke test (`--smoke`, about $1) finishes without errors.
+7. `modal secret list` shows `huggingface`.
+8. `modal volume ls abyss-results /<step>` returns "No such file or directory". Pass `--out results/gpu/<step>`; without it the launch resumes GPU run 1's files at the volume root.
+9. Remaining credit covers the run: 4 × H100 cost about $16 per hour in G1 (45 minutes for 4 policy runs), so estimate about 11 minutes per policy run at 1× and 2× plus 15 minutes of startup. The spend limit stops the run when credit runs out; finished policy runs stay in the volume and resume on relaunch with the same `--out`.
+10. Every launch includes `abyss` (D2).
+
+**Windows client**
+
+11. Set `MODAL_CONFIG_PATH` to the token file on D:, `MSYS_NO_PATHCONV=1` in Git Bash, and `PYTHONIOENCODING=utf-8` (the client prints characters the Windows console encoding rejects).
+
+**During and after the run**
+
+12. Do not relaunch while the app is running (`modal app list`). Check `meta.json` in the volume for the GPU type once calibration finishes.
+13. Download with `modal volume get abyss-results /<step> <dir> --force`, keep a copy outside the repo, and copy into `results/gpu-<step>/`; logs stay out (ignored).
+14. Check before committing: failed requests under 1%, `summary.json` has every policy at every load, and compare real with simulated attainment per policy.
 
 ## 9. Phase 3: Fixes
 
@@ -352,6 +403,8 @@ modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "
 **Done when:** the run finishes with fewer than 1% failed requests and the results are merged.
 
 ### G2 GPU run: Abyss, tuned size-interval, llm-d-sticky (Vidhi, Vidhi's Modal account)
+
+Go through the pre-launch checklist in section 8.7 first. On a new account it includes the smoke test, `modal run scripts/gpu/modal_run.py --smoke` (1 GPU, about $1, writes to `results/gpu/smoke`). It checks the Hugging Face token and Llama 3.1 access, the Modal secret, the image build and the model download before the 4-GPU launch. Launch G2 only if it finishes without errors.
 
 ```sh
 modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2 --out results/gpu/g2
@@ -456,7 +509,7 @@ Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no
 |---|---|---|---|---|
 | Smoke tests (2) | Rishi | `abyss`, 1 GPU | ~$0.35 | Done |
 | GPU run 1 | Rishi | `abyss`, `llm-d-predicted` | ~$13 | Done |
-| G1 | Rishi | `abyss`, `dynamo` | ~$13 | Planned |
+| G1 | Rishi | `abyss`, `dynamo` | ~$15 (4 × H100, 45 min) | Done |
 | G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$19 to $21 | Planned |
 | G3 | Rishi, January credit | `abyss`, `llm-d-predicted`, `dynamo` | ~$20 | Optional |
 | G4 | Vidhi, January credit | `abyss`, tuned `sita`, tuned `abyss-pool` | ~$13 to $20 | Optional |
