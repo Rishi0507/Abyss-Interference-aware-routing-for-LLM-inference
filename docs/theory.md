@@ -284,28 +284,45 @@ The externality term of section 5.3 often produces the same split, because a lon
 
 This section derives when the price of section 5 sends a long prompt away from replicas that serve short ones. Let $q$ have $u$ uncached prompt tokens and let $D_r(u)$ be its prefill time on replica $r$.
 
-**Delay.** Under chunked prefill with a budget of $B$ tokens per step, every step that carries a chunk of $q$ is longer by about that chunk's prefill time, and the chunks add up to the whole prompt. Each request decoding on $r$ is therefore delayed by about $D_r(u)$, whatever $B$ and the number of decoding requests. In the step model of [design.md](design.md), for Llama 3.1 70B on four H100s with 32 decoding requests, the delay per request is 0.27, 1.24, 2.90 and 7.51 s for prompts of 4k, 16k, 32k and 64k tokens, within 7% of the prefill times of 0.29, 1.29, 2.99 and 7.68 s on an idle replica.
+**Assumptions.** (A1) The time of a step is monotone and subadditive in its batch: for a batch $X$ and a prefill chunk $c$, $\max(\tau(X), p(c)) \le \tau(X \cup c) \le \tau(X) + p(c)$, where $p(c)$ is the time of a step that runs $c$ alone. The step model of [design.md](design.md) satisfies (A1) with its default and additive kernel shapes: compute time is linear in tokens with a matrix-multiply efficiency that rises with batch size, attention time is additive, the weights are read once per step, and the maximum of two sums is at most the sum of the maxima. `TestAddingAPrefillChunkIsMonotoneAndSubadditive` checks it on four deployments. The graph-padding shape pads decode-only batches and can break the lower bound by the padding. (A2) A request $j$ decodes in every step that carries a chunk of $q$ ("decodes throughout the prefill"). (A3) The router's estimates are those of section 5: $\hat P$ is nondecreasing in its first argument and lies in $[0, 1]$.
 
-**Saturation.** Every term $\Delta_j$ of section 5.3 is a difference of two miss probabilities, the later one at most 1, so $\Delta_j \le w_j \big(1 - \hat P_j\big)$, where $\hat P_j$ is $j$'s miss probability without $q$. Summing,
+Let $q$ be prefilled in chunks $c_1, \dots, c_k$ on $r$, with $X_i$ the batch of step $i$ without $c_i$, and let $D_r(u) = \sum_i p(c_i)$ be the prefill time of $q$ with that chunking.
 
-```math
-\mathrm{ext}_r(q) \le M_r = \sum_{j \in r} w_j \big(1 - \hat P_j\big),
-```
-
-the expected weighted number of requests on $r$ that still meet their objectives. A decoding request with $N_j$ tokens and mean time per token $\bar\tau_j$ has slack $N_j (P_j - \bar\tau_j)$. Once $D_r(u)$ exceeds the slack of every request on $r$, $\mathrm{ext}_r(q)$ approaches $M_r$.
-
-**Condition.** Abyss places $q$ on $L$ rather than $A$ when
+**Lemma 1 (delay).** Under (A1) and (A2), the delay $q$'s prefill adds to request $j$ satisfies
 
 ```math
-\mathrm{own}_L(q) - \mathrm{own}_A(q) + K_L(q) - K_A(q) + \epsilon \big(D_L(q) - D_A(q)\big) < \mathrm{ext}_A(q) - \mathrm{ext}_L(q),
+D_r(u) - \sum_{i=1}^{k} \tau(X_i) \;\le\; \delta_j \;\le\; D_r(u), \qquad k = \left\lceil \frac{u}{B - n} \right\rceil
 ```
 
-and for a long prompt the right side approaches $M_A - M_L$. Two regimes follow.
+for a budget of $B$ tokens and $n$ decoding requests.
 
-1. *Lost prompt.* If $q$ misses its own objective on every replica, $\mathrm{own}_r(q) \approx w_q$ for all $r$, the left side reduces to the cache and tie-break terms, and $q$ goes to the replica with the fewest requests still meeting their objectives, $\arg\min_r M_r$.
-2. *Winnable prompt.* If $q$ can meet its objective somewhere, the own term differs by up to $w_q$ across replicas. On a homogeneous fleet where no replica has given up its requests, the $M_r$ are close, so the own and cache terms decide and long prompts spread over the fleet.
+*Proof.* Step $i$ lasts $\tau(X_i \cup c_i)$ instead of $\tau(X_i)$, and $j$ waits for every step. By (A1), $\max(0, p(c_i) - \tau(X_i)) \le \tau(X_i \cup c_i) - \tau(X_i) \le p(c_i)$. Summing over $i$ gives the bounds. $\square$
 
-Regime 1 reinforces itself. Placing $q$ on the replica with the smallest $M_r$ delays every request there by $D_r(u)$, which lowers $M_r$ further, so the next lost prompt goes there too. The pool of long prompts that forms is the set of replicas whose requests are already missing their objectives.
+The gap $\sum_i \tau(X_i)$ is $k$ decode steps, small next to $D_r(u)$ for a long prompt. For Llama 3.1 70B on four H100s with 32 decoding requests, the step model gives a delay of 0.27, 1.24, 2.90 and 7.51 s for prompts of 4k, 16k, 32k and 64k tokens, against prefill times of 0.29, 1.29, 2.99 and 7.68 s on an idle replica. Neither bound depends on $B$ except through $k$.
+
+**Lemma 2 (saturation).** Let $\hat P_j$ be request $j$'s estimated miss probability in the fork without $q$, over the requests that section 5.3 counts, and $M_r = \sum_{j \in r} w_j (1 - \hat P_j)$, the expected weighted number of them that meet their objectives. Under (A3),
+
+```math
+0 \;\le\; \mathrm{ext}_r(q) \;\le\; M_r .
+```
+
+If, in addition, $\hat P$ approaches 1 as its first argument grows without bound, then $\mathrm{ext}_r(q) \to M_r$ as the delays $v_j - b_j$ and $\delta_j$ grow without bound.
+
+*Proof.* Each $\Delta_j$ of section 5.3 has the form $w_j [\hat P(x'_j) - \hat P(x_j)]$ with $x'_j \ge x_j$: $v_j > b_j$ for a waiting request, and $\bar\tau'_j = \bar\tau_j + \delta_j / N_j \ge \bar\tau_j$ with $\delta_j \ge 0$ for a decoding one. By (A3), $0 \le \Delta_j \le w_j (1 - \hat P(x_j)) = w_j (1 - \hat P_j)$. Summing over $j$ and taking $\max(0, \cdot)$ gives the bounds. As $x'_j$ grows without bound, $\hat P(x'_j) \to 1$, so $\Delta_j \to w_j (1 - \hat P_j)$, and the sum converges to $M_r$. $\square$
+
+With the lognormal $\hat P$ of section 5.1 the limit holds. Lemma 1 links the two lemmas: a prompt whose prefill time $D_r(u)$ exceeds the remaining slack $N_j (P_j - \bar\tau_j)$ of a request pushes that request's estimated miss probability toward 1, so a long enough prompt has $\mathrm{ext}_r(q)$ close to $M_r$.
+
+**Proposition 1 (lost prompt).** Suppose $q$ is lost within $\eta$, meaning $\mathrm{own}_r(q) \ge w_q - \eta$ on every replica, and that its externality saturates within $\xi$, meaning $\mathrm{ext}_r(q) \ge M_r - \xi$ on every replica. Then the replica $r^\ast$ that Abyss chooses satisfies, for every replica $r$,
+
+```math
+M_{r^\ast} \;\le\; M_r + \eta + \xi + \big(K_r(q) - K_{r^\ast}(q)\big) + \epsilon \big(D_r(q) - D_{r^\ast}(q)\big).
+```
+
+*Proof.* Abyss minimizes $\mathrm{price}_r(q) = \mathrm{own}_r(q) + \mathrm{ext}_r(q) + K_r(q) + \epsilon D_r(q)$. Since $\mathrm{own}_r(q) \le w_q$ by (A3) and $\mathrm{ext}_r(q) \le M_r$ by Lemma 2, $\mathrm{price}_r(q) \le w_q + M_r + K_r(q) + \epsilon D_r(q)$. By the two hypotheses, $\mathrm{price}_{r^\ast}(q) \ge w_q - \eta + M_{r^\ast} - \xi + K_{r^\ast}(q) + \epsilon D_{r^\ast}(q)$. Optimality of $r^\ast$ gives $\mathrm{price}_{r^\ast}(q) \le \mathrm{price}_r(q)$; rearranging gives the claim. $\square$
+
+Up to the cache and tie-break terms, a lost prompt therefore goes to the replica with the fewest requests still meeting their objectives. Without eviction ($K = 0$) and with $\epsilon = 0.05$, that replica's $M$ is within $\eta + \xi$ plus a small tie-break term of the minimum. A prompt that can still meet its objective has own terms that differ across replicas by up to $w_q$. When the $M_r$ are close, as on a homogeneous fleet where no replica has given up its requests, Proposition 1 does not apply, and the own and cache terms decide.
+
+**Remark (reinforcement).** Placing a lost prompt on $r^\ast$ delays each of its requests by at least $D_{r^\ast}(u) - \sum_i \tau(X_i)$ (Lemma 1), which raises their miss probabilities and lowers $M_{r^\ast}$. The next lost prompt then meets the hypotheses of Proposition 1 with $r^\ast$ still the replica with the fewest requests at stake, unless its requests finish first. This is an argument about one decision at a time, not a proof that the pool persists. The pool of long prompts that forms is the set of replicas whose requests are already missing their objectives.
 
 **Consequences.** On the 70B presets an idle replica prefills even a 98k prompt within its TTFT objective ($D/T$ is 0.37 at 16k, 0.51 at 32k and 0.89 at 98k), so long prompts become lost only through queueing. The model predicts that:
 
