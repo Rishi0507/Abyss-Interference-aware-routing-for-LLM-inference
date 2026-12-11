@@ -232,7 +232,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Ready | |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
-| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | In progress | |
+| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | In review | |
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | In progress | |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
