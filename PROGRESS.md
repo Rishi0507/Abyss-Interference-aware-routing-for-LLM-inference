@@ -2,7 +2,7 @@
 
 Steps in the order they happen, from the Phase 3 plan in [WORKPLAN.md](WORKPLAN.md). Steps with the same order number can run at the same time. Claude updates this file together with the Status table in `WORKPLAN.md` at every handoff.
 
-Updated on 2026-12-11.
+Updated on 2026-12-12.
 
 | Order | Step | Owner | Depends on | Status | Result |
 |---|---|---|---|---|---|
@@ -19,7 +19,9 @@ Updated on 2026-12-11.
 | 6 | S3 traffic-shift experiment | Vidhi | none | Ready | Necessary |
 | 6 | S4 self-tuning `abyss-pool` (#50) | Rishi | none | Done | Very good: tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases (+2.1 to +10.3; -3.1 on mixed-hetero at 1×). Bad: the self-tuning equal-load cutoff falls 3 to 16 points short (D17) |
 | 6 | W1 GPU section in report and paper | Rishi | R1, G1, G2 | In progress | Good: report shows GPU run 1 and G1; waits for G2 |
-| 7 | S2 pricing argument for size separation | Rishi | S1 | Ready | Strongly helps; G1 shows Abyss separating long prompts on its own |
+| 7 | S2 pricing argument for size separation (#51) | Rishi | S1 | In review (Vidhi) | Good: lost long prompts go to the replica whose requests already miss (77% to 96% at 1×), so separation appears with load; objectives and chunk budget move it as derived. A slack-only condition failed (D18) |
+| 7 | S5 comparison with PARK (arXiv 2611.34584) | Rishi | none | In progress | Necessary: closest published work |
+| 7 | S6 formal statements for S2, with proofs | Rishi | S2 | In progress | Strongly helps the theory at POMACS |
 | 8 | R2 10-seed rerun | Rishi | R1, S3, S4 | Blocked (S3) | Necessary; adds the `abyss-pool` tuning family |
 | 9 | W2 baseline and limitation text | Vidhi | W1, S1 | Blocked | Necessary |
 | 10 | Checkpoint: POMACS on 2027-01-11 or a later deadline (2026-12-28, D15) | Both | S1 to S4, R2 | Not started | Decision |
