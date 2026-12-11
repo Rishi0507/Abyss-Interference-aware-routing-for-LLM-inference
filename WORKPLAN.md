@@ -247,7 +247,8 @@ on both, and compare `(policy, scale, attainment, ttft_p99, tpot_p99)`. Always p
 - Before the first launch on an account: usage limit $30, spend limit $0, Hugging Face access to `meta-llama/Llama-3.1-8B-Instruct`, and `modal secret create huggingface HF_TOKEN=...` typed in your own terminal.
 - Every launch includes `abyss`, so each comparison stays within one launch and one GPU type.
 - Record the GPU type from `Available KV cache memory` in `logs/server-8001.log` (about 109.5 GiB on H200; less on H100).
-- Download with `modal volume get abyss-results / <dir> --force` and copy into a new `results/gpu-<step>/` folder.
+- Pass `--out results/gpu/<step>` (for example `g1`). The volume still holds GPU run 1 at its root, and without `--out` a launch would skip every policy run 1 measured and reuse its calibration.
+- Download with `modal volume get abyss-results /<step> <dir> --force` and copy into a new `results/gpu-<step>/` folder.
 
 ## 9. Phase 3: Fixes
 
@@ -320,7 +321,7 @@ PR body: `llm-d-sticky` attainment on all four presets (3 seeds, 0.75× and 1×)
 ### G1 GPU run: Abyss and Dynamo (Rishi, Rishi's Modal account)
 
 ```sh
-modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "1 2" --hours 1.5
+modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "1 2" --hours 1.5 --out results/gpu/g1
 ```
 
 - Estimated cost about $13 of the remaining $17 on Rishi's account.
@@ -331,7 +332,7 @@ modal run --detach scripts/gpu/modal_run.py --policies "abyss dynamo" --scales "
 ### G2 GPU run: Abyss, tuned size-interval, llm-d-sticky (Vidhi, Vidhi's Modal account)
 
 ```sh
-modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2
+modal run --detach scripts/gpu/modal_run.py --policies "abyss sita:24576,1 llm-d-sticky" --scales "1 2" --hours 2 --out results/gpu/g2
 ```
 
 - Use the tuned `sita` setting that R1 picks for the GPU configuration if it changed (`scripts/gpu/predict-heldout.sh`).
