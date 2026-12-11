@@ -64,21 +64,21 @@ Still open:  <your own ready steps you can continue with, or "none">
 
 ## 2. Current state
 
-Checked on 2026-12-09.
+Checked on 2026-12-11.
 
 | Item | State |
 |---|---|
-| `main` | `67cb9da`, PR #40 merged. CI green |
-| Merged since Phase 2 | #39 objective sensitivity on all four workloads (`--slo-ttft-scale`), #40 cache-aware disaggregated baseline (`disagg-kv:P,w`) |
-| Results in `results/` | From the 2026-12-02 rerun. They do not yet include the `ttft-scale` sensitivity files or tuned `disagg-kv` |
-| GPU | First run done on Modal (section 3). Results on branch `gpu-run-1` (G0) |
-| Known weakness | Abyss loses attainment as the TTFT objective loosens on agent-8b (C1) |
-| Baseline gap | llm-d changed its default router in August 2026 ("sticky until saturated"); we implement only the older weighted blend (C2) |
+| `main` | PR #48 merged. CI green |
+| Merged since Phase 2 | #39 objective sensitivity, #40 `disagg-kv`, #41 GPU run 1 (G0), #42 `llm-d-sticky` (C2), #43 objective fix (C1), #44 `--out` and GPU type detection, #45 Phase 4b plan, #46 gateway cache view for `dynamo` and `sita` (D16), #48 GPU run G1 |
+| Results in `results/` | From the 2026-12-02 rerun. R1 (PR #47, in review) replaces them with C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv` |
+| GPU | GPU run 1 (`results/gpu/`) and G1 (`results/gpu-g1/`) done (section 3). G2 is ready on Vidhi's account |
+| Known weakness | Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero (Phase 4b). C1 fixed the loose-objective drop on agent-8b |
+| Modal credit | Rishi about $2 until 2027-01-01. Vidhi $30 |
 | Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
 
 ## 3. GPU results so far
 
-Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Mooncake conversation trace, one 10-minute window at 1× and 5 minutes at 2×, objectives TTFT 0.4 s + 0.06 s per 1k prompt tokens and TPOT 70 ms. Modal assigned H200 GPUs for a request of `H100` (vLLM reported 109.5 GiB of KV memory and 897,152 KV tokens per server).
+Setup for both runs: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Mooncake conversation trace, one 10-minute window at 1× and 5 minutes at 2×, objectives TTFT 0.4 s + 0.06 s per 1k prompt tokens and TPOT 70 ms. For GPU run 1, Modal assigned H200 GPUs for a request of `H100` (vLLM reported 109.5 GiB of KV memory and 897,152 KV tokens per server). G1 ran on 4 × H100 80GB HBM3.
 
 ### 3.1 Checks
 
@@ -88,7 +88,7 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 | Smoke test, 1 GPU | Pipeline ran end to end after pinning the image's packages (G0) |
 | Calibration, 4 servers | Fitted model median error 1.0%, 2.0%, 4.0%, 2.0% (default model 24% to 28%) |
 
-### 3.2 Attainment (share of requests meeting both objectives)
+### 3.2 GPU run 1 attainment (share of requests meeting both objectives)
 
 | Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -100,14 +100,30 @@ Setup: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GPU each, Moonca
 - Abyss leads by 17.8 points at 1× and 68.9 points at 2×.
 - The simulator's mean absolute difference is 2.7 points at 1× and 6.3 at 2×. It underestimated Abyss and overestimated llm-d in every case.
 - Abyss's median TTFT prediction error is 14.8% at 1× (13% in the simulator) and 24.5% at 2×.
+- The simulator predicted run 1 with exact engine cache contents while the gateway had none (fixed in #46, D16). That may explain part of the overestimate for llm-d.
+
+### 3.2a G1 attainment (2026-12-11, 4 × H100)
+
+| Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1× | Abyss | 85.0% | 81.5% | +3.4 | 469 ms | 9.5 s | 20.8 ms | 294 ms | 0 | 0 |
+| 1× | Dynamo | 71.4% | 60.5% | +10.9 | 573 ms | 8.5 s | 23.1 ms | 281 ms | 0 | 0 |
+| 2× | Abyss | 79.4% | 75.3% | +4.1 | 449 ms | 29.4 s | 32.2 ms | 184 ms | 128 | 0 |
+| 2× | Dynamo | 3.4% | 4.9% | -1.5 | 24.0 s | 29.4 s | 78.1 ms | 268 ms | 84 | 0 |
+
+- Abyss leads by 13.6 points at 1× and 76.0 points at 2×. 0 failed requests of 7,000.
+- The simulator underestimated Abyss in all four real Abyss runs so far (run 1 and G1).
+- Abyss's median TTFT prediction error is 16.2% at 1× and 21.9% at 2×.
+- At 2× Abyss sent long prompts to one server without any cutoff: server 8003 took 232 requests with a median prompt of 38k tokens (56% above 32k), the other three about 500 each with a median of 6k to 8k (2% to 3% above 32k). Evidence for S2.
 
 ### 3.3 Caveats to state in the paper
 
 | Caveat | Severity |
 |---|---|
 | llm-d predicted latency is our reimplementation; its predictor is our replica model, not llm-d's XGBoost sidecar | Medium |
-| One run, one trace window, no error bars | Medium |
-| One configuration: 8B model, 4 H200s, one trace | Medium |
+| One run per router, one trace window, no error bars | Medium |
+| One configuration: 8B model, 4 GPUs (H200 for run 1, H100 for G1), one trace | Medium |
+| Dynamo is our reimplementation with its own prefix tree in the gateway (D16); the simulator underestimated it by 10.9 points at 1× | Medium |
 | The simulator is less accurate for llm-d (5 and 9 points) than for Abyss, always in llm-d's favor | Low |
 | 1 failed request of 1,750 at 2× | Very low |
 
