@@ -533,3 +533,20 @@ func TestStickyRejectsBadParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestGatewayRoutersFollowTheirOwnCacheView(t *testing.T) {
+	h := make([]uint64, 20)
+	for i := range h {
+		h[i] = uint64(i + 1)
+	}
+	for _, name := range []string{"dynamo", "least-work", "sita"} {
+		p, _ := New(name, 1)
+		f := fleet(t, 4)
+		w := request(1, 0, 20*64, h)
+		dispatchTo(p, f, w, 2)
+		f.Backends[2].Remove(w)
+		if d := p.Route(f, request(2, 1, 20*64, h)); d.Backend != 2 {
+			t.Errorf("%s routed a repeated prompt to %d without engine cache contents, want 2", name, d.Backend)
+		}
+	}
+}
