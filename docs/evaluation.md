@@ -35,7 +35,8 @@ Each configuration runs on three independent inputs: three disjoint 20-minute wi
 
 | Policy | Implementation |
 |---|---|
-| llm-d scorer | Weighted prefix-match fraction (3), normalized queue length (2) and free KV fraction (2), the tuned weights reported by the llm-d project. Exact engine cache contents and gauges refreshed every engine step. |
+| llm-d sticky until saturated | llm-d's default router since August 2026: keep replicas with at least 80% of the prompt cached (all replicas if none), add back the least loaded other replica when the best cached one has more than 286,720 uncached prompt tokens in flight beyond it, then pick the lowest uncached tokens in flight plus the request's own uncached tokens. Exact engine cache contents. |
+| llm-d weighted blend (pre-August 2026 default) | Weighted prefix-match fraction (3), normalized queue length (2) and free KV fraction (2), the tuned weights reported by the llm-d project. Exact engine cache contents and gauges refreshed every engine step. |
 | llm-d predicted latency | The decision rule of llm-d's predicted-latency scheduler: affinity gate at 80% prefix match, 1% exploration, affinity broken when the sticky replica's predicted TTFT is more than 5 s worse, 80/20 TTFT and TPOT headroom, best fit. Abyss's replica twin stands in for the trained latency model. |
 | Dynamo KV router | Minimizes `overlap_weight × prefill_blocks + active_blocks` with weight 1 and temperature 0, with exact engine cache contents. |
 | SGLang cache-aware | Per-worker approximate prefix tree; shortest queue when `max - min > 64` and `max > 1.5 × min`; otherwise best match above a 0.3 match ratio, else the smallest tree. |
@@ -46,7 +47,7 @@ Each configuration runs on three independent inputs: three disjoint 20-minute wi
 | Least request, round robin | Classic balancers on in-flight request counts. |
 | Selfish twin | Abyss's replica twins and rollouts, scoring only the request's own cost. |
 
-All baselines are reimplementations from public documentation, not the original software. In the tables, the existing routers are the llm-d scorer, llm-d predicted latency, Dynamo, SGLang, Preble-style, bounded-load hashing, least request and round robin; the heuristic is the better of size-interval and least work.
+All baselines are reimplementations from public documentation, not the original software. In the tables, the existing routers are llm-d sticky until saturated, the llm-d weighted blend, llm-d predicted latency, Dynamo, SGLang, Preble-style, bounded-load hashing, least request and round robin; the heuristic is the better of size-interval and least work.
 
 ## Main results
 
@@ -63,7 +64,7 @@ Share of requests meeting both latency targets, mean ± standard deviation over 
 | Abyss | **91.3% ± 1.7** | **86.1% ± 1.9** | **76.9% ± 2.7** | **76.5% ± 2.2** | **75.7% ± 1.4** |
 | Selfish twin | 89.3% ± 1.8 | 84.6% ± 3.0 | 67.6% ± 5.6 | 17.5% ± 2.9 | 13.6% ± 2.9 |
 | llm-d predicted latency | 74.1% ± 1.0 | 65.6% ± 2.8 | 46.2% ± 5.5 | 16.8% ± 5.3 | 10.6% ± 1.6 |
-| llm-d scorer | 64.0% ± 2.4 | 40.6% ± 3.7 | 31.2% ± 3.0 | 8.5% ± 3.6 | 0.1% ± 0.1 |
+| llm-d weighted blend (pre-August 2026 default) | 64.0% ± 2.4 | 40.6% ± 3.7 | 31.2% ± 3.0 | 8.5% ± 3.6 | 0.1% ± 0.1 |
 | Dynamo KV router | 79.9% ± 3.0 | 64.6% ± 3.1 | 45.9% ± 5.6 | 2.8% ± 2.2 | 0.2% ± 0.1 |
 | SGLang cache-aware | 50.0% ± 3.0 | 33.1% ± 1.7 | 21.7% ± 0.9 | 10.6% ± 1.9 | 2.2% ± 1.9 |
 | Preble-style | 73.0% ± 1.6 | 58.2% ± 6.1 | 25.6% ± 3.9 | 10.1% ± 3.5 | 0.2% ± 0.2 |
@@ -80,7 +81,7 @@ At 1× the reference rate:
 | Abyss | 2.61 | 57.2% | 1.06 s | 40.3 s | 39 ms | 384 ms | 23.0% | 8.4% | 12.11 |
 | Selfish twin | 0.59 | 16.5% | 2.27 s | 29.7 s | 94 ms | 660 ms | 14.0% | 6.4% | 69.72 |
 | llm-d predicted latency | 0.56 | 15.1% | 2.61 s | 29.5 s | 93 ms | 678 ms | 17.6% | 4.3% | 75.43 |
-| llm-d scorer | 0.29 | 11.7% | 6.54 s | 28.3 s | 92 ms | 673 ms | 22.0% | 2.5% | 123.15 |
+| llm-d weighted blend (pre-August 2026 default) | 0.29 | 11.7% | 6.54 s | 28.3 s | 92 ms | 673 ms | 22.0% | 2.5% | 123.15 |
 | Dynamo KV router | 0.09 | 3.8% | 14.0 s | 29.7 s | 105 ms | 620 ms | 16.7% | 3.1% | 6587.33 |
 | SGLang cache-aware | 0.36 | 10.6% | 9.32 s | 31.3 s | 92 ms | 705 ms | 17.2% | 14.8% | 93.62 |
 | Preble-style | 0.35 | 12.6% | 19.3 s | 35.4 s | 108 ms | 633 ms | 16.8% | 13.7% | 92.89 |
@@ -99,7 +100,7 @@ Share of requests meeting both latency targets, mean ± standard deviation over 
 | Abyss | **83.8% ± 1.5** | **80.3% ± 1.3** | **73.3% ± 2.4** | **75.8% ± 0.8** | **77.7% ± 0.6** |
 | Selfish twin | 74.3% ± 1.4 | 70.0% ± 2.4 | 62.9% ± 3.4 | 26.1% ± 6.2 | 18.4% ± 2.6 |
 | llm-d predicted latency | 53.7% ± 1.9 | 50.9% ± 3.1 | 43.8% ± 3.9 | 22.4% ± 2.5 | 12.0% ± 1.2 |
-| llm-d scorer | 54.9% ± 3.5 | 33.9% ± 10.5 | 26.7% ± 8.4 | 14.1% ± 6.0 | 0.6% ± 0.4 |
+| llm-d weighted blend (pre-August 2026 default) | 54.9% ± 3.5 | 33.9% ± 10.5 | 26.7% ± 8.4 | 14.1% ± 6.0 | 0.6% ± 0.4 |
 | Dynamo KV router | 69.1% ± 1.9 | 59.2% ± 2.1 | 46.9% ± 3.1 | 13.9% ± 5.5 | 0.5% ± 0.4 |
 | SGLang cache-aware | 54.8% ± 3.2 | 43.9% ± 1.6 | 33.7% ± 2.3 | 16.3% ± 0.5 | 2.7% ± 1.6 |
 | Preble-style | 78.0% ± 1.2 | 69.2% ± 4.9 | 54.8% ± 2.0 | 37.8% ± 6.8 | 1.1% ± 0.9 |
@@ -116,7 +117,7 @@ At 1× the reference rate:
 | Abyss | 5.07 | 61.3% | 659 ms | 29.7 s | 31 ms | 684 ms | 52.1% | 3.8% | 11.69 |
 | Selfish twin | 1.73 | 25.9% | 1.68 s | 27.9 s | 90 ms | 767 ms | 42.7% | 2.5% | 45.00 |
 | llm-d predicted latency | 1.49 | 21.9% | 2.03 s | 26.8 s | 91 ms | 767 ms | 44.9% | 1.0% | 51.03 |
-| llm-d scorer | 0.92 | 19.5% | 3.91 s | 25.0 s | 86 ms | 797 ms | 47.8% | 0.8% | 49.36 |
+| llm-d weighted blend (pre-August 2026 default) | 0.92 | 19.5% | 3.91 s | 25.0 s | 86 ms | 797 ms | 47.8% | 0.8% | 49.36 |
 | Dynamo KV router | 0.93 | 16.6% | 4.65 s | 22.6 s | 92 ms | 752 ms | 44.3% | 0.3% | 79.69 |
 | SGLang cache-aware | 1.09 | 16.2% | 5.69 s | 28.8 s | 89 ms | 754 ms | 44.8% | 3.6% | 67.62 |
 | Preble-style | 2.56 | 27.7% | 4.69 s | 30.3 s | 59 ms | 630 ms | 47.3% | 12.0% | 83.08 |
@@ -135,7 +136,7 @@ Share of requests meeting both latency targets, mean ± standard deviation over 
 | Abyss | **89.6% ± 2.1** | **86.8% ± 2.9** | **81.3% ± 2.4** | **70.9% ± 2.6** |
 | Selfish twin | 84.5% ± 5.3 | 28.1% ± 12.0 | 17.4% ± 2.5 | 13.2% ± 2.6 |
 | llm-d predicted latency | 67.4% ± 6.7 | 21.3% ± 12.0 | 8.8% ± 1.0 | 5.4% ± 2.0 |
-| llm-d scorer | 81.4% ± 6.0 | 36.2% ± 24.6 | 18.1% ± 3.5 | 12.2% ± 1.2 |
+| llm-d weighted blend (pre-August 2026 default) | 81.4% ± 6.0 | 36.2% ± 24.6 | 18.1% ± 3.5 | 12.2% ± 1.2 |
 | Dynamo KV router | 63.9% ± 7.8 | 15.1% ± 2.0 | 10.3% ± 1.7 | 7.9% ± 1.4 |
 | SGLang cache-aware | 41.1% ± 4.9 | 24.8% ± 12.8 | 13.2% ± 4.2 | 10.1% ± 2.3 |
 | Preble-style | 41.4% ± 5.4 | 28.5% ± 4.9 | 23.6% ± 3.1 | 17.9% ± 3.2 |
@@ -152,7 +153,7 @@ At 1× the reference rate:
 | Abyss | 7.55 | 58.8% | 147 ms | 19.4 s | 25 ms | 185 ms | 89.0% | 17.5% | 3.13 |
 | Selfish twin | 1.40 | 9.8% | 402 ms | 21.9 s | 75 ms | 167 ms | 75.1% | 24.8% | 17.29 |
 | llm-d predicted latency | 0.57 | 4.1% | 2.18 s | 29.9 s | 86 ms | 331 ms | 74.6% | 38.9% | 44.36 |
-| llm-d scorer | 1.30 | 9.2% | 24.2 s | 30.0 s | 91 ms | 275 ms | 77.5% | 40.9% | 18.89 |
+| llm-d weighted blend (pre-August 2026 default) | 1.30 | 9.2% | 24.2 s | 30.0 s | 91 ms | 275 ms | 77.5% | 40.9% | 18.89 |
 | Dynamo KV router | 0.84 | 5.1% | 27.9 s | 30.0 s | 151 ms | 400 ms | 63.6% | 53.1% | 29.69 |
 | SGLang cache-aware | 1.07 | 7.6% | 22.7 s | 30.0 s | 97 ms | 313 ms | 81.7% | 30.4% | 23.21 |
 | Preble-style | 1.89 | 19.4% | 15.6 s | 30.0 s | 74 ms | 419 ms | 86.8% | 47.9% | 12.88 |
@@ -171,7 +172,7 @@ Share of requests meeting both latency targets, mean ± standard deviation over 
 | Abyss | **97.7% ± 0.5** | **94.8% ± 2.1** | **83.0% ± 2.6** | **77.5% ± 4.7** | **78.9% ± 9.0** | **79.3% ± 2.7** | **77.9% ± 3.1** |
 | Selfish twin | 95.8% ± 0.6 | 84.1% ± 4.7 | 46.9% ± 8.1 | 18.3% ± 4.0 | 13.9% ± 1.0 | 9.2% ± 1.8 | 7.5% ± 0.9 |
 | llm-d predicted latency | 79.7% ± 6.3 | 39.0% ± 1.6 | 19.4% ± 1.2 | 8.9% ± 2.5 | 5.4% ± 2.1 | 4.0% ± 0.4 | 3.2% ± 0.3 |
-| llm-d scorer | 94.7% ± 0.5 | 86.1% ± 1.6 | 69.2% ± 3.3 | 26.1% ± 10.4 | 13.2% ± 3.3 | 10.7% ± 3.0 | 6.4% ± 1.6 |
+| llm-d weighted blend (pre-August 2026 default) | 94.7% ± 0.5 | 86.1% ± 1.6 | 69.2% ± 3.3 | 26.1% ± 10.4 | 13.2% ± 3.3 | 10.7% ± 3.0 | 6.4% ± 1.6 |
 | Dynamo KV router | 86.1% ± 2.8 | 37.5% ± 8.1 | 13.5% ± 3.5 | 8.2% ± 1.3 | 6.4% ± 1.9 | 4.8% ± 1.8 | 3.7% ± 1.2 |
 | SGLang cache-aware | 80.8% ± 3.8 | 69.4% ± 2.0 | 54.5% ± 1.9 | 27.6% ± 5.4 | 17.8% ± 6.4 | 9.8% ± 1.8 | 6.6% ± 1.5 |
 | Preble-style | 63.3% ± 18.8 | 49.0% ± 4.2 | 45.8% ± 8.8 | 43.6% ± 12.6 | 37.9% ± 15.8 | 27.3% ± 10.1 | 24.7% ± 10.2 |
@@ -188,7 +189,7 @@ At 1× the reference rate:
 | Abyss | 5.54 | 37.2% | 231 ms | 26.6 s | 44 ms | 319 ms | 76.6% | 13.8% | 4.05 |
 | Selfish twin | 1.31 | 12.0% | 542 ms | 28.9 s | 123 ms | 505 ms | 71.5% | 13.1% | 19.78 |
 | llm-d predicted latency | 0.64 | 8.8% | 896 ms | 29.7 s | 193 ms | 486 ms | 76.7% | 10.1% | 39.96 |
-| llm-d scorer | 1.87 | 22.4% | 6.08 s | 28.6 s | 106 ms | 654 ms | 80.6% | 11.8% | 14.64 |
+| llm-d weighted blend (pre-August 2026 default) | 1.87 | 22.4% | 6.08 s | 28.6 s | 106 ms | 654 ms | 80.6% | 11.8% | 14.64 |
 | Dynamo KV router | 0.59 | 6.1% | 22.9 s | 29.9 s | 172 ms | 1.47 s | 63.9% | 39.1% | 45.34 |
 | SGLang cache-aware | 1.98 | 18.0% | 2.23 s | 29.6 s | 74 ms | 831 ms | 80.0% | 11.2% | 12.49 |
 | Preble-style | 3.12 | 23.3% | 452 ms | 29.9 s | 39 ms | 855 ms | 76.2% | 31.8% | 7.79 |
@@ -202,14 +203,14 @@ At 1× the reference rate:
 
 The highest load at which a policy still meets both objectives for at least 80% and 70% of requests, interpolated linearly between the tested loads, with default baseline parameters. "Below" means the policy misses the target at the lowest tested load; "or more" means it never fell below the target. Attainment is not always monotonic in load, so the value is the first crossing.
 
-Measured as the highest load at which at least 80% of requests meet both objectives, Abyss sustains 0.67× (2.03 req/s) against 0.57× (1.73 req/s) for the selfish twin on the conversation trace; 0.51× (3.10 req/s) against 0.38× (2.30 req/s) for the size-interval heuristic on the tool and agent trace; 0.78× (8.57 req/s) against 0.27× (2.96 req/s) for the selfish twin on the coding agent sessions; 0.89× (6.28 req/s) against 0.59× (4.18 req/s) for the llm-d scorer on the mixed-GPU fleet. Loads are multiples of the reference rate, interpolated between the tested levels.
+Measured as the highest load at which at least 80% of requests meet both objectives, Abyss sustains 0.67× (2.03 req/s) against 0.57× (1.73 req/s) for the selfish twin on the conversation trace; 0.51× (3.10 req/s) against 0.38× (2.30 req/s) for the size-interval heuristic on the tool and agent trace; 0.78× (8.57 req/s) against 0.27× (2.96 req/s) for the selfish twin on the coding agent sessions; 0.89× (6.28 req/s) against 0.59× (4.18 req/s) for the llm-d weighted blend on the mixed-GPU fleet. Loads are multiples of the reference rate, interpolated between the tested levels.
 
 | Workload | Policy | Load at 80% attainment | Load at 70% attainment |
 |---|---|---|---|
 | Conversation trace | **Abyss** | 0.67× (2.03 req/s) | 1.25× or more |
 | Conversation trace | Selfish twin | 0.57× (1.73 req/s) | 0.71× (2.18 req/s) |
 | Conversation trace | llm-d predicted latency | below 0.25× | 0.37× (1.13 req/s) |
-| Conversation trace | llm-d scorer | below 0.25× | below 0.25× |
+| Conversation trace | llm-d weighted blend (pre-August 2026 default) | below 0.25× | below 0.25× |
 | Conversation trace | Dynamo KV router | below 0.25× | 0.41× (1.26 req/s) |
 | Conversation trace | Preble-style | below 0.25× | 0.30× (0.92 req/s) |
 | Conversation trace | Size-interval | 0.26× (0.80 req/s) | 1.25× or more |
@@ -218,7 +219,7 @@ Measured as the highest load at which at least 80% of requests meet both objecti
 | Tool and agent trace | **Abyss** | 0.51× (3.10 req/s) | 1.25× or more |
 | Tool and agent trace | Selfish twin | below 0.25× | 0.50× (3.04 req/s) |
 | Tool and agent trace | llm-d predicted latency | below 0.25× | below 0.25× |
-| Tool and agent trace | llm-d scorer | below 0.25× | below 0.25× |
+| Tool and agent trace | llm-d weighted blend (pre-August 2026 default) | below 0.25× | below 0.25× |
 | Tool and agent trace | Dynamo KV router | below 0.25× | below 0.25× |
 | Tool and agent trace | Preble-style | below 0.25× | 0.48× (2.91 req/s) |
 | Tool and agent trace | Size-interval | 0.38× (2.30 req/s) | 1.25× or more |
@@ -227,7 +228,7 @@ Measured as the highest load at which at least 80% of requests meet both objecti
 | Coding agent sessions | **Abyss** | 0.78× (8.57 req/s) | 1× or more |
 | Coding agent sessions | Selfish twin | 0.27× (2.96 req/s) | 0.31× (3.45 req/s) |
 | Coding agent sessions | llm-d predicted latency | below 0.25× | below 0.25× |
-| Coding agent sessions | llm-d scorer | 0.26× (2.83 req/s) | 0.31× (3.43 req/s) |
+| Coding agent sessions | llm-d weighted blend (pre-August 2026 default) | 0.26× (2.83 req/s) | 0.31× (3.43 req/s) |
 | Coding agent sessions | Dynamo KV router | below 0.25× | below 0.25× |
 | Coding agent sessions | Preble-style | below 0.25× | below 0.25× |
 | Coding agent sessions | Size-interval | below 0.25× | below 0.25× |
@@ -236,7 +237,7 @@ Measured as the highest load at which at least 80% of requests meet both objecti
 | Mixed traffic, mixed GPUs | **Abyss** | 0.89× (6.28 req/s) | 1.75× or more |
 | Mixed traffic, mixed GPUs | Selfish twin | 0.53× (3.73 req/s) | 0.59× (4.21 req/s) |
 | Mixed traffic, mixed GPUs | llm-d predicted latency | below 0.25× | 0.31× (2.19 req/s) |
-| Mixed traffic, mixed GPUs | llm-d scorer | 0.59× (4.18 req/s) | 0.74× (5.23 req/s) |
+| Mixed traffic, mixed GPUs | llm-d weighted blend (pre-August 2026 default) | 0.59× (4.18 req/s) | 0.74× (5.23 req/s) |
 | Mixed traffic, mixed GPUs | Dynamo KV router | 0.28× (1.99 req/s) | 0.33× (2.35 req/s) |
 | Mixed traffic, mixed GPUs | Preble-style | below 0.25× | below 0.25× |
 | Mixed traffic, mixed GPUs | Size-interval | below 0.25× | 1.75× or more |
@@ -245,7 +246,7 @@ Measured as the highest load at which at least 80% of requests meet both objecti
 
 ## Baselines tuned on held-out data
 
-Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed (95 settings for llm-d, 80 for SGLang, 7 for Dynamo, 6 for bounded-load hashing and 60 for the size-interval heuristic), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other two windows or seeds. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.
+Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed (95 settings for the llm-d weighted blend, 0 for llm-d sticky until saturated, 80 for SGLang, 7 for Dynamo, 6 for bounded-load hashing and 60 for the size-interval heuristic), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other two windows or seeds. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.
 
 Against the best existing router on each workload, Abyss is ahead by 27 to 61 points at the reference rate. The strongest alternative is the size-interval heuristic, which sends every prompt above a length cutoff to dedicated replicas: Abyss is ahead by 1 point on the conversation trace, behind by 2 points on the tool and agent trace, ahead by 6 points on the coding agent sessions and behind by 9 points on the mixed-GPU fleet. The heuristic gives up on nearly every prompt above its cutoff; weighted by prompt tokens, Abyss is ahead of it on three of four workloads (the conversation trace, the tool and agent trace and the coding agent sessions).
 
@@ -257,7 +258,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:1.1`, disagg `disagg:3`, dy
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
-| 0.75× | **75.3% ± 0.1** | 64.6% | 53.7% ± 2.7 (llm-d scorer (8, 2, 0)) | 43.0% ± 0.4 (llm-d predicted latency) | 74.3% ± 0.6 (Size-interval) | 68.6% | 38.5% |
+| 0.75× | **75.3% ± 0.1** | 64.6% | 53.7% ± 2.7 (llm-d weighted blend (pre-August 2026 default) (8, 2, 0)) | 43.0% ± 0.4 (llm-d predicted latency) | 74.3% ± 0.6 (Size-interval) | 68.6% | 38.5% |
 | 1× | **75.4% ± 1.2** | 16.0% | 12.0% ± 0.3 (Bounded-load hashing) | 14.0% ± 3.5 (llm-d predicted latency) | 74.4% ± 0.5 (Size-interval) | 55.9% | 38.5% |
 
 #### Mooncake tool and agent trace, Llama 3.1 70B
@@ -266,7 +267,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:3`, disagg `disagg:3`, dyna
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
-| 0.75× | 72.1% ± 1.4 | 61.4% | 53.8% ± 3.4 (llm-d scorer (2, 1, 0)) | 54.6% ± 2.7 (Preble-style) | **77.8% ± 0.7** (Size-interval) | 67.3% | 54.6% |
+| 0.75× | 72.1% ± 1.4 | 61.4% | 53.8% ± 3.4 (llm-d weighted blend (pre-August 2026 default) (2, 1, 0)) | 54.6% ± 2.7 (Preble-style) | **77.8% ± 0.7** (Size-interval) | 67.3% | 54.6% |
 | 1× | 75.7% ± 1.1 | 22.6% | 38.6% ± 2.8 (Bounded-load hashing (3)) | 41.7% ± 2.3 (Preble-style) | **77.3% ± 0.3** (Size-interval) | 61.4% | 54.3% |
 
 #### Coding agent sessions, Llama 3.1 8B
@@ -284,7 +285,7 @@ Parameters chosen on the tuning window: chwbl `chwbl:2`, disagg `disagg:3`, dyna
 
 | Load | Abyss | Selfish twin | Best production router | Best research baseline | Size-interval or least work | Abyss, token-weighted | Heuristic, token-weighted |
 |---|---|---|---|---|---|---|---|
-| 0.75× | 84.0% ± 2.9 | 48.4% | 70.9% ± 2.1 (llm-d scorer) | 50.7% ± 3.6 (Preble-style) | **85.1% ± 1.7** (Size-interval (32k cutoff, 1 long replica)) | 52.2% | 43.7% |
+| 0.75× | 84.0% ± 2.9 | 48.4% | 70.9% ± 2.1 (llm-d weighted blend (pre-August 2026 default)) | 50.7% ± 3.6 (Preble-style) | **85.1% ± 1.7** (Size-interval (32k cutoff, 1 long replica)) | 52.2% | 43.7% |
 | 1× | 75.6% ± 4.7 | 19.7% | 43.5% ± 16.2 (Bounded-load hashing (2)) | 49.0% ± 11.9 (Preble-style) | **84.2% ± 1.2** (Size-interval (32k cutoff, 1 long replica)) | 33.5% | 43.2% |
 
 ## Pricing inside size pools
@@ -391,9 +392,9 @@ The TTFT objective of every workload multiplied by 1, 2, 4 and 8, with the TPOT 
 |  | 2× | 0.75× | **87.4%** | 76.7% | 64.7% (Dynamo KV router) | 87.0% (Size-interval (32k cutoff, 1 long replica)) |
 |  |  | 1× | **83.2%** | 17.3% | 17.5% (llm-d predicted latency) | 76.1% (Size-interval) |
 |  | 4× | 0.75× | **89.1%** | 76.4% | 74.7% (Dynamo KV router) | 88.8% (Size-interval (32k cutoff, 1 long replica)) |
-|  |  | 1× | **83.9%** | 11.3% | 18.9% (llm-d scorer) | 76.1% (Size-interval) |
+|  |  | 1× | **83.9%** | 11.3% | 18.9% (llm-d weighted blend (pre-August 2026 default)) | 76.1% (Size-interval) |
 |  | 8× | 0.75× | **90.3%** | 72.0% | 78.2% (Dynamo KV router) | 88.9% (Size-interval (32k cutoff, 1 long replica)) |
-|  |  | 1× | **84.8%** | 11.5% | 23.4% (llm-d scorer) | 76.2% (Size-interval) |
+|  |  | 1× | **84.8%** | 11.5% | 23.4% (llm-d weighted blend (pre-August 2026 default)) | 76.2% (Size-interval) |
 | Tool and agent trace | 1× | 0.75× | 73.3% | 62.9% | 54.8% (Preble-style) | **78.6%** (Size-interval) |
 |  |  | 1× | 75.8% | 26.1% | 37.8% (Preble-style) | **78.3%** (Size-interval) |
 |  | 2× | 0.75× | 78.7% | 67.8% | 61.6% (Dynamo KV router) | **81.7%** (Size-interval) |
@@ -410,13 +411,13 @@ The TTFT objective of every workload multiplied by 1, 2, 4 and 8, with the TPOT 
 |  |  | 1× | 48.0% | 7.2% | 18.2% (Preble-style) | **65.8%** (Size-interval (40k cutoff, 1 long replica)) |
 |  | 8× | 0.75× | 50.2% | 9.1% | 23.4% (Preble-style) | **66.8%** (Size-interval (40k cutoff, 1 long replica)) |
 |  |  | 1× | 50.9% | 6.6% | 18.5% (Preble-style) | **65.8%** (Size-interval (40k cutoff, 1 long replica)) |
-| Mixed traffic, mixed GPUs | 1× | 0.75× | 83.0% | 46.9% | 69.2% (llm-d scorer) | **84.7%** (Size-interval (32k cutoff, 1 long replica)) |
+| Mixed traffic, mixed GPUs | 1× | 0.75× | 83.0% | 46.9% | 69.2% (llm-d weighted blend (pre-August 2026 default)) | **84.7%** (Size-interval (32k cutoff, 1 long replica)) |
 |  |  | 1× | 77.5% | 18.3% | 43.6% (Preble-style) | **83.6%** (Size-interval (32k cutoff, 1 long replica)) |
-|  | 2× | 0.75× | **85.8%** | 26.0% | 71.9% (llm-d scorer) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
+|  | 2× | 0.75× | **85.8%** | 26.0% | 71.9% (llm-d weighted blend (pre-August 2026 default)) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
 |  |  | 1× | 80.4% | 12.6% | 45.6% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
-|  | 4× | 0.75× | 82.5% | 14.5% | 72.6% (llm-d scorer) | **84.8%** (Size-interval (32k cutoff, 1 long replica)) |
+|  | 4× | 0.75× | 82.5% | 14.5% | 72.6% (llm-d weighted blend (pre-August 2026 default)) | **84.8%** (Size-interval (32k cutoff, 1 long replica)) |
 |  |  | 1× | 82.5% | 9.6% | 47.0% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
-|  | 8× | 0.75× | **87.0%** | 11.2% | 72.8% (llm-d scorer) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
+|  | 8× | 0.75× | **87.0%** | 11.2% | 72.8% (llm-d weighted blend (pre-August 2026 default)) | 84.8% (Size-interval (32k cutoff, 1 long replica)) |
 |  |  | 1× | 79.3% | 8.1% | 46.9% (Preble-style) | **83.8%** (Size-interval (32k cutoff, 1 long replica)) |
 
 ## Ablations
@@ -487,7 +488,7 @@ Mixed traffic on 8 to 64 Llama 3.1 8B replicas with offered load proportional to
 
 Pricing every replica keeps attainment between 98.6% and 99.6% from 8 to 64 replicas, while the best of llm-d, Dynamo, Preble-style and the size-interval heuristic goes from 90.6% to 78.8%. The shortlist of 8 reaches 99.6% at 8, 99.1% at 16, 96.7% at 32, 84.6% at 64 replicas: it matches full pricing on small fleets but loses quality on large ones, so at scale parallel pricing is the better way to bound decision time.
 
-| Replicas | Offered load | Abyss | Abyss, shortlist of 8 | llm-d scorer | Dynamo KV router | Preble-style | Size-interval |
+| Replicas | Offered load | Abyss | Abyss, shortlist of 8 | llm-d weighted blend (pre-August 2026 default) | Dynamo KV router | Preble-style | Size-interval |
 |---|---|---|---|---|---|---|---|
 | 8 | 14.1 req/s | 99.6% | 99.6% | 90.6% | 73.7% | 84.4% | 81.8% |
 | 16 | 29.1 req/s | 99.1% | 99.1% | 92.3% | 51.7% | 72.9% | 79.0% |
@@ -518,7 +519,7 @@ Attainment by prompt length in the first window at the reference rate. Conversat
 | Abyss | 80% | 86% | 73% | 4% |
 | Selfish twin | 21% | 20% | 21% | 18% |
 | llm-d predicted latency | 25% | 22% | 21% | 13% |
-| llm-d scorer | 8% | 10% | 17% | 20% |
+| llm-d weighted blend (pre-August 2026 default) | 8% | 10% | 17% | 20% |
 | Dynamo KV router | 2% | 3% | 5% | 10% |
 | Preble-style | 6% | 11% | 12% | 18% |
 | Size-interval | 97% | 99% | 0% | 0% |
@@ -532,7 +533,7 @@ Coding agent sessions:
 | Abyss | 87% | 69% | 22% |
 | Selfish twin | 21% | 12% | 2% |
 | llm-d predicted latency | 7% | 4% | 0% |
-| llm-d scorer | 21% | 11% | 3% |
+| llm-d weighted blend (pre-August 2026 default) | 21% | 11% | 3% |
 | Dynamo KV router | 15% | 8% | 0% |
 | Preble-style | 16% | 15% | 23% |
 | Size-interval | 100% | 1% | 0% |
@@ -573,9 +574,9 @@ Prediction error is measured against the real first token of each dispatched req
 
 ## Real GPUs
 
-Llama 3.1 8B Instruct on vLLM on 4 H200 GPUs, one server per GPU, replaying one window of the Mooncake conversation trace through the Abyss gateway. Objectives: TTFT within 0.4 s plus 0.06 s per 1k prompt tokens and TPOT within 70 ms. The servers restart before every policy so each starts with an empty prefix cache. The simulated attainment comes from `abyss bench` on the same requests, servers and objectives, with each server's model calibrated on that server. The H200 run started from the H100 performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.
+Llama 3.1 8B Instruct on vLLM on 4 H100 80GB HBM3 GPUs and 4 H200 GPUs, one server per GPU, replaying one window of the Mooncake conversation trace through the Abyss gateway. Objectives: TTFT within 0.4 s plus 0.06 s per 1k prompt tokens and TPOT within 70 ms. The servers restart before every policy so each starts with an empty prefix cache. The simulated attainment comes from `abyss bench` on the same requests, servers and objectives, with each server's model calibrated on that server. The H200 run started from the H100 performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.
 
-On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% at 2×, against 69.6% and 9.7% for llm-d predicted-latency routing. The simulator's attainment differed from the measurement by 4.5 points on average and by at most 9.2. It underestimated Abyss and overestimated every other policy, so it did not inflate Abyss's lead. Calibration fitted each server's step times with a median error of 1.0% to 4.0%, and Abyss's median TTFT prediction error was 15% to 24%.
+On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% at 2×, against 69.6% and 9.7% for llm-d predicted-latency routing; in another launch, for 85.0% of requests at 1× and 79.4% at 2×, against 71.4% and 3.4% for the Dynamo KV router. The simulator's attainment differed from the measurement by 4.7 points on average and by at most 10.9. Calibration fitted each server's step times with a median error of 1.0% to 4.0%, and Abyss's median TTFT prediction error was 15% to 24%.
 
 | GPU | Load | Policy | Measured | Simulated | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -583,6 +584,10 @@ On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% a
 | H200 | 1× | llm-d predicted latency | 69.6% | 74.6% | -5.0 | 632 ms | 7.21 s | 35.1 ms | 267 ms | 0 of 1,750 | 0 |
 | H200 | 2× | Abyss | 78.6% | 75.3% | +3.3 | 456 ms | 28.8 s | 30.9 ms | 288 ms | 83 of 1,750 | 0 |
 | H200 | 2× | llm-d predicted latency | 9.7% | 18.9% | -9.2 | 1.37 s | 29.4 s | 109.7 ms | 343 ms | 41 of 1,750 | 1 |
+| H100 80GB HBM3 | 1× | Abyss | 85.0% | 81.5% | +3.4 | 469 ms | 9.53 s | 20.8 ms | 294 ms | 0 of 1,750 | 0 |
+| H100 80GB HBM3 | 1× | Dynamo KV router | 71.4% | 60.5% | +10.9 | 573 ms | 8.47 s | 23.1 ms | 281 ms | 0 of 1,750 | 0 |
+| H100 80GB HBM3 | 2× | Abyss | 79.4% | 75.3% | +4.1 | 449 ms | 29.4 s | 32.2 ms | 184 ms | 128 of 1,750 | 0 |
+| H100 80GB HBM3 | 2× | Dynamo KV router | 3.4% | 4.9% | -1.5 | 24.0 s | 29.4 s | 78.1 ms | 267 ms | 84 of 1,750 | 0 |
 
 Abandoned requests count as misses. TTFT and TPOT percentiles cover completed requests. `scripts/gpu/` contains the procedure and `results/gpu*/` the measurements, including every request.
 
@@ -590,7 +595,7 @@ The per-request logs at 2× show where the difference comes from. Abyss sent the
 
 ## Limitations
 
-- Simulation: the main results come from a simulator. One GPU configuration checks it with 2 policies at 2 loads on one trace window, where the simulated attainment was within 9.2 points of the measurement. Larger models, larger fleets and the other workloads have not been run on GPUs.
+- Simulation: the main results come from a simulator. One GPU configuration checks it with 3 policies at 2 loads on one trace window, where the simulated attainment was within 10.9 points of the measurement. Larger models, larger fleets and the other workloads have not been run on GPUs.
 - Replica model: Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -2.4 to +0.3 points. Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.
 - Reimplemented baselines: they follow public documentation and either default or held-out tuned parameters, not the original code.
 - Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.
