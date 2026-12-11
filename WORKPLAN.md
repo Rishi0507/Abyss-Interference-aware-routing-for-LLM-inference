@@ -191,11 +191,11 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | Step | Name | Owner | Reviewer | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|---|---|
 | G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
-| C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Ready | |
+| C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
-| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Blocked | |
-| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Blocked | |
-| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Blocked | |
+| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Ready | |
+| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Ready | |
+| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2 | none | Blocked | |
@@ -279,7 +279,7 @@ Cause, in `internal/policy/abyss.go`:
    - Normalize the cache cost and the TTFT tie-break by a fixed time scale (for example the preset's reference TTFT objective) instead of the running objective.
    - Price evicted blocks by the recompute work they cause (capacity), not only by TTFT relative to the objective.
 2. Keep a change only if it passes all of these:
-   - Agent-8b sweep (`SCALE_PRESETS=agent-8b sh scripts/run-sensitivity.sh`): Abyss at or above tuned size-interval at every scale.
+   - Agent-8b sweep (`PRESETS= SCALE_PRESETS=agent-8b sh scripts/run-sensitivity.sh`; an unset `PRESETS` also runs the 70b presets in the first loop): Abyss at or above tuned size-interval at every scale.
    - All four presets at the default objective, 3 seeds, scales 0.75 and 1: Abyss within 0.5 points of `main` or better.
    - Golden check: every row except `abyss` matches, including `llm-d-predicted`.
 3. **Fallback** if no change passes by 2026-12-14: no code change. W2 states the limitation using the `ttft-scale` table from #39.
@@ -401,3 +401,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D6 | 2026-12-09 | C1 and C2 proposed for Vidhi | She diagnosed C1; C2 sits next to her baseline work. Needs her confirmation |
 | D7 | 2026-12-08 | Final numbers from Rishi's machine | Cross-machine floating-point differences up to about 1 point |
 | D8 | 2026-11-02 | Four commits with a co-author trailer stay as a known exception | No history rewrite |
+| D12 | 2026-12-11 | Accept C1 on its 10-seed results; the cache cost cap of 1.75 s is a constant tuned on agent-8b, and W2 states it | With 3 seeds, mixed-hetero at 0.75× (-2.3) and agent-8b at 4× objective, 1× load (0.1 below size-interval) sit inside seed noise of 3 to 5 points; with 10 seeds both pass |

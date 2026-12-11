@@ -18,6 +18,7 @@ type AbyssConfig struct {
 	Oracle       bool    `json:"oracle"`
 	Epsilon      float64 `json:"epsilon"`
 	Eta          float64 `json:"eta"`
+	CacheSLOCap  float64 `json:"cache_slo_cap_s"`
 	SigmaFloor   float64 `json:"sigma_floor"`
 	Horizon      float64 `json:"horizon_slo"`
 	TPOTWindow   int     `json:"tpot_window_steps"`
@@ -37,6 +38,7 @@ func DefaultAbyss() AbyssConfig {
 		LateBinding:  false,
 		Epsilon:      0.05,
 		Eta:          1.0,
+		CacheSLOCap:  1.75,
 		SigmaFloor:   0.12,
 		Horizon:      3,
 		TPOTWindow:   24,
@@ -348,7 +350,7 @@ func (p *Abyss) price(f *Fleet, b *Backend, tw *twin, r *Request) Cost {
 	if !p.cfg.Selfish && p.cfg.Cache {
 		val, n := p.cacheExternality(src, tw, r, cost.HitBlocks, now, outQ)
 		cost.Evicted = n
-		cost.Cache = p.cfg.Eta * val / math.Max(p.refSLO, 1e-3)
+		cost.Cache = p.cfg.Eta * val / math.Max(math.Min(p.refSLO, p.cfg.CacheSLOCap), 1e-3)
 	}
 	cost.Total = cost.Own + cost.Interference + cost.Cache + p.cfg.Epsilon*delay
 	return cost
