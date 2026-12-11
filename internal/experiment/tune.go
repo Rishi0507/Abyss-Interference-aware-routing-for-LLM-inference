@@ -38,6 +38,12 @@ func Families(replicas int) []Family {
 	for _, l := range []float64{1.05, 1.1, 1.25, 1.5, 2, 3} {
 		ch = append(ch, fmt.Sprintf("chwbl:%g", l))
 	}
+	var st []string
+	for _, a := range []float64{0.5, 0.6, 0.7, 0.8, 0.9} {
+		for _, tau := range []int{32768, 65536, 131072, 286720, 524288, 1048576} {
+			st = append(st, fmt.Sprintf("llm-d-sticky:%g,%d", a, tau))
+		}
+	}
 	var si []string
 	for _, c := range []int{4, 8, 12, 16, 24, 32, 40, 48, 64, 80} {
 		for _, n := range []int{1, 2, 3, 4, 5, 6} {
@@ -50,6 +56,7 @@ func Families(replicas int) []Family {
 		{Name: "sglang", Default: "sglang", Grid: sgl},
 		{Name: "chwbl", Default: "chwbl", Grid: ch},
 		{Name: "sita", Default: "sita", Grid: si},
+		{Name: "llm-d-sticky", Default: "llm-d-sticky", Grid: st},
 	}
 	if replicas >= 2 {
 		var dis []string

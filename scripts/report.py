@@ -28,7 +28,8 @@ LABELS = {
     "abyss": "Abyss",
     "abyss-selfish": "Selfish twin",
     "llm-d-predicted": "llm-d predicted latency",
-    "llm-d": "llm-d scorer",
+    "llm-d": "llm-d weighted blend (pre-August 2026 default)",
+    "llm-d-sticky": "llm-d sticky until saturated",
     "dynamo": "Dynamo KV router",
     "sglang": "SGLang cache-aware",
     "preble": "Preble-style",
@@ -44,15 +45,16 @@ LABELS = {
     "abyss-shed": "With admission control",
     "abyss-pool": "Abyss in size pools",
 }
-ORDER = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"]
-EXISTING = ["llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "round-robin", "least-request", "chwbl"]
+ORDER = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d-sticky", "llm-d", "dynamo", "sglang", "preble", "sita", "least-work", "round-robin", "least-request", "chwbl"]
+EXISTING = ["llm-d-predicted", "llm-d-sticky", "llm-d", "dynamo", "sglang", "preble", "round-robin", "least-request", "chwbl"]
 HEURISTIC = ["sita", "least-work"]
 BASELINES = EXISTING + HEURISTIC
-FAMILIES = ["llm-d", "dynamo", "sglang", "chwbl", "sita"]
+FAMILIES = ["llm-d", "llm-d-sticky", "dynamo", "sglang", "chwbl", "sita"]
 PHRASE = {
     "abyss-selfish": "the selfish twin",
     "llm-d-predicted": "llm-d predicted-latency routing",
-    "llm-d": "the llm-d scorer",
+    "llm-d": "the llm-d weighted blend",
+    "llm-d-sticky": "llm-d sticky-until-saturated routing",
     "dynamo": "the Dynamo KV router",
     "sglang": "the SGLang router",
     "preble": "Preble-style routing",
@@ -286,7 +288,7 @@ class Data:
         pts = self.tuned[preset]["evaluation"]["points"]
         out = []
         for s in scales(pts):
-            prod = self.tuned_best(preset, s, ["llm-d", "dynamo", "sglang", "chwbl"])
+            prod = self.tuned_best(preset, s, ["llm-d", "llm-d-sticky", "dynamo", "sglang", "chwbl"])
             research = best(pts, s, ["preble", "llm-d-predicted"])
             existing = max([x for x in [prod, research] if x], key=lambda x: x["attainment"])
             heur = self.tuned_best(preset, s, ["sita"], ["least-work"])
@@ -1106,7 +1108,8 @@ def write_evaluation(D):
         "",
         "| Policy | Implementation |",
         "|---|---|",
-        "| llm-d scorer | Weighted prefix-match fraction (3), normalized queue length (2) and free KV fraction (2), the tuned weights reported by the llm-d project. Exact engine cache contents and gauges refreshed every engine step. |",
+        "| llm-d sticky until saturated | llm-d's default router since August 2026: keep replicas with at least 80% of the prompt cached (all replicas if none), add back the least loaded other replica when the best cached one has more than 286,720 uncached prompt tokens in flight beyond it, then pick the lowest uncached tokens in flight plus the request's own uncached tokens. Exact engine cache contents. |",
+        "| llm-d weighted blend (pre-August 2026 default) | Weighted prefix-match fraction (3), normalized queue length (2) and free KV fraction (2), the tuned weights reported by the llm-d project. Exact engine cache contents and gauges refreshed every engine step. |",
         "| llm-d predicted latency | The decision rule of llm-d's predicted-latency scheduler: affinity gate at 80% prefix match, 1% exploration, affinity broken when the sticky replica's predicted TTFT is more than 5 s worse, 80/20 TTFT and TPOT headroom, best fit. Abyss's replica twin stands in for the trained latency model. |",
         "| Dynamo KV router | Minimizes `overlap_weight × prefill_blocks + active_blocks` with weight 1 and temperature 0, with exact engine cache contents. |",
         "| SGLang cache-aware | Per-worker approximate prefix tree; shortest queue when `max - min > 64` and `max > 1.5 × min`; otherwise best match above a 0.3 match ratio, else the smallest tree. |",
@@ -1117,7 +1120,7 @@ def write_evaluation(D):
         "| Least request, round robin | Classic balancers on in-flight request counts. |",
         "| Selfish twin | Abyss's replica twins and rollouts, scoring only the request's own cost. |",
         "",
-        "All baselines are reimplementations from public documentation, not the original software. In the tables, the existing routers are the llm-d scorer, llm-d predicted latency, Dynamo, SGLang, Preble-style, bounded-load hashing, least request and round robin; the heuristic is the better of size-interval and least work.",
+        "All baselines are reimplementations from public documentation, not the original software. In the tables, the existing routers are llm-d sticky until saturated, the llm-d weighted blend, llm-d predicted latency, Dynamo, SGLang, Preble-style, bounded-load hashing, least request and round robin; the heuristic is the better of size-interval and least work.",
         "",
         "## Main results",
         "",
@@ -1136,7 +1139,7 @@ def write_evaluation(D):
         "",
         "## Baselines tuned on held-out data",
         "",
-        f"Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed ({counts.get('llm-d', 0)} settings for llm-d, {counts.get('sglang', 0)} for SGLang, {counts.get('dynamo', 0)} for Dynamo, {counts.get('chwbl', 0)} for bounded-load hashing and {counts.get('sita', 0)} for the size-interval heuristic), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other two windows or seeds. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.",
+        f"Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed ({counts.get('llm-d', 0)} settings for the llm-d weighted blend, {counts.get('llm-d-sticky', 0)} for llm-d sticky until saturated, {counts.get('sglang', 0)} for SGLang, {counts.get('dynamo', 0)} for Dynamo, {counts.get('chwbl', 0)} for bounded-load hashing and {counts.get('sita', 0)} for the size-interval heuristic), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other two windows or seeds. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.",
         "",
         headline_sentence(D),
         "",

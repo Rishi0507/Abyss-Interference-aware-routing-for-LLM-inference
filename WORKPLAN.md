@@ -192,7 +192,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 |---|---|---|---|---|---|---|---|
 | G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Ready | |
-| C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Ready | |
+| C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Blocked | |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Blocked | |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Blocked | |
