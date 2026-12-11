@@ -209,7 +209,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Ready | |
-| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | In progress | |
+| G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
@@ -456,7 +456,7 @@ Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no
 |---|---|---|---|---|
 | Smoke tests (2) | Rishi | `abyss`, 1 GPU | ~$0.35 | Done |
 | GPU run 1 | Rishi | `abyss`, `llm-d-predicted` | ~$13 | Done |
-| G1 | Rishi | `abyss`, `dynamo` | ~$13 | Planned |
+| G1 | Rishi | `abyss`, `dynamo` | ~$15 (4 × H100, 45 min) | Done |
 | G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$19 to $21 | Planned |
 | G3 | Rishi, January credit | `abyss`, `llm-d-predicted`, `dynamo` | ~$20 | Optional |
 | G4 | Vidhi, January credit | `abyss`, tuned `sita`, tuned `abyss-pool` | ~$13 to $20 | Optional |
