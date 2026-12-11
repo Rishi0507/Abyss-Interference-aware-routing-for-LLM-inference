@@ -41,7 +41,7 @@ Each person runs Claude Code in their own clone. Claude follows these rules in e
 
 ### 1.3 Handoff message format
 
-At each event, Claude updates the step's row in the Status table (in the same PR when one exists), then prints this block as the last thing in its reply:
+At each event, Claude updates the step's row in the Status table and the matching row in [PROGRESS.md](PROGRESS.md), including its result rating (in the same PR when one exists), then prints this block as the last thing in its reply:
 
 ```text
 ==================== HANDOFF ====================
