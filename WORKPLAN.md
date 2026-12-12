@@ -229,11 +229,11 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
-| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | In review | |
+| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
-| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | In progress | |
-| S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | In review | #51 |
+| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
+| S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
