@@ -1,0 +1,324 @@
+{
+  "chars_per_token": 2.0745242746545114,
+  "kv_tokens": 897136,
+  "deployment": {
+    "model": "llama-3.1-8b",
+    "hardware": "h200",
+    "tp": 1,
+    "mem_util": 0,
+    "efficiency": {
+      "gemm": 0.6372109208210901,
+      "gemm_half_tokens": 96,
+      "attention": 0.5417339069628706,
+      "bandwidth": 0.8365756723459156,
+      "step_overhead_s": 0.001996752633975099,
+      "seq_overhead_s": 0.000012,
+      "reserve_bytes": 3000000000
+    }
+  },
+  "efficiency": {
+    "gemm": 0.6372109208210901,
+    "gemm_half_tokens": 96,
+    "attention": 0.5417339069628706,
+    "bandwidth": 0.8365756723459156,
+    "step_overhead_s": 0.001996752633975099,
+    "seq_overhead_s": 0.000012,
+    "reserve_bytes": 3000000000
+  },
+  "network_overhead_s": 0.004647043730846193,
+  "samples": [
+    {
+      "kind": "prefill",
+      "prompt_tokens": 288,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.01536344
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 1069,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.032575133
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 2096,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.056154401
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 4121,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.108064628
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 8237,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.234539951
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 16415,
+      "batch": 1,
+      "context": 0,
+      "seconds": 0.519852088
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 32722,
+      "batch": 1,
+      "context": 0,
+      "seconds": 1.280166871
+    },
+    {
+      "kind": "prefill",
+      "prompt_tokens": 65573,
+      "batch": 1,
+      "context": 0,
+      "seconds": 3.54777953
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 512,
+      "batch": 1,
+      "context": 608,
+      "seconds": 0.00602533204787234
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 512,
+      "batch": 4,
+      "context": 608,
+      "seconds": 0.006155423529100529
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 512,
+      "batch": 16,
+      "context": 608,
+      "seconds": 0.006434687338624339
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 512,
+      "batch": 32,
+      "context": 608,
+      "seconds": 0.007060187048387096
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 8192,
+      "batch": 1,
+      "context": 8288,
+      "seconds": 0.006382159256544503
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 8192,
+      "batch": 4,
+      "context": 8288,
+      "seconds": 0.0070618280531914894
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 8192,
+      "batch": 16,
+      "context": 8288,
+      "seconds": 0.010202888845714287
+    },
+    {
+      "kind": "decode",
+      "prompt_tokens": 8192,
+      "batch": 32,
+      "context": 8288,
+      "seconds": 0.01538650898089172
+    }
+  ],
+  "rows": [
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 288,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.01536344
+      },
+      "predicted_s": 0.015204147019699134,
+      "default_predicted_s": 0.010608322030311304
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 1069,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.032575133
+      },
+      "predicted_s": 0.03302142184052692,
+      "default_predicted_s": 0.029056199039298174
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 2096,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.056154401
+      },
+      "predicted_s": 0.057359759809818014,
+      "default_predicted_s": 0.054487102532998724
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 4121,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.108064628
+      },
+      "predicted_s": 0.1083731851962348,
+      "default_predicted_s": 0.10853126515793418
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 8237,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.234539951
+      },
+      "predicted_s": 0.22934833121062637,
+      "default_predicted_s": 0.23911710794232718
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 16415,
+        "batch": 1,
+        "context": 0,
+        "seconds": 0.519852088
+      },
+      "predicted_s": 0.5137076502573554,
+      "default_predicted_s": 0.5569399582324998
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 32722,
+        "batch": 1,
+        "context": 0,
+        "seconds": 1.280166871
+      },
+      "predicted_s": 1.2698673517871895,
+      "default_predicted_s": 1.4366382087172478
+    },
+    {
+      "sample": {
+        "kind": "prefill",
+        "prompt_tokens": 65573,
+        "batch": 1,
+        "context": 0,
+        "seconds": 3.54777953
+      },
+      "predicted_s": 3.5989409583914984,
+      "default_predicted_s": 4.242668446078287
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 512,
+        "batch": 1,
+        "context": 608,
+        "seconds": 0.00602533204787234
+      },
+      "predicted_s": 0.006028100113409865,
+      "default_predicted_s": 0.006015110399999999
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 512,
+        "batch": 4,
+        "context": 608,
+        "seconds": 0.006155423529100529
+      },
+      "predicted_s": 0.006123833143728415,
+      "default_predicted_s": 0.006113574400000001
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 512,
+        "batch": 16,
+        "context": 608,
+        "seconds": 0.006434687338624339
+      },
+      "predicted_s": 0.006506765265002616,
+      "default_predicted_s": 0.006507430400000001
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 512,
+        "batch": 32,
+        "context": 608,
+        "seconds": 0.007060187048387096
+      },
+      "predicted_s": 0.007017341426701549,
+      "default_predicted_s": 0.007032571733333334
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 8192,
+        "batch": 1,
+        "context": 8288,
+        "seconds": 0.006382159256544503
+      },
+      "predicted_s": 0.00627878299474673,
+      "default_predicted_s": 0.0062772544
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 8192,
+        "batch": 4,
+        "context": 8288,
+        "seconds": 0.0070618280531914894
+      },
+      "predicted_s": 0.007126564669075879,
+      "default_predicted_s": 0.0071621504
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 8192,
+        "batch": 16,
+        "context": 8288,
+        "seconds": 0.010202888845714287
+      },
+      "predicted_s": 0.01051769136639247,
+      "default_predicted_s": 0.0107017344
+    },
+    {
+      "sample": {
+        "kind": "decode",
+        "prompt_tokens": 8192,
+        "batch": 32,
+        "context": 8288,
+        "seconds": 0.01538650898089172
+      },
+      "predicted_s": 0.01503919362948126,
+      "default_predicted_s": 0.015421179733333333
+    }
+  ],
+  "median_abs_rel_error": 0.011819588464641533,
+  "max_abs_rel_error": 0.03085425367643937,
+  "default_median_abs_rel_error": 0.019515468144389557
+}
