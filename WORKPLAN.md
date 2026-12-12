@@ -247,11 +247,11 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
-| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | In review | |
+| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Merged | #54 |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
-| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
+| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Ready | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
@@ -497,7 +497,7 @@ PARK (arXiv 2611.34584, November 2026) prices compute and memory with dual varia
 
 ### R2 10-seed rerun (Rishi)
 
-1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results. `run-tuning.sh` now includes the `abyss-pool` family (#50); update the report and paper text that says `abyss-pool` inherits the size-interval cutoff, and use its own tuned setting in the hybrid section.
+1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them on Rishi's machine (D7) with `SEEDS=10` for agent-8b and mixed-hetero, which are generated, and all 3 windows for the trace presets and the shift trace (D20). Run `run-tuning.sh` before `run-shift.sh`. Other scripts keep R1's results. `run-tuning.sh` now includes the `abyss-pool` family (#50); update the report and paper text that says `abyss-pool` inherits the size-interval cutoff, and use its own tuned setting in the hybrid section.
 2. Report 95% confidence intervals in the headline tables; differences inside them are ties.
 3. `report.py` and `build_paper.py`; compare with R1: only seed counts, intervals, new policies and timing may change.
 
@@ -573,3 +573,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D17 | 2026-12-11 | Tune `abyss-pool` as its own family; keep `abyss-pool-auto` as a documented negative result | Held out, tuned `abyss-pool` beats tuned size-interval in 7 of 8 cases. The equal-load cutoff sits 1.3 to 1.9 times above the best cutoff on every workload, and no single correction factor is safe |
 | D18 | 2026-12-12 | S2 states the separation condition through lost prompts, not the slack of present requests | A long prompt that will miss everywhere goes to the replica whose requests already miss (77% to 96% at 1x, chance 25%); the slack of present requests does not predict the load threshold on the two 70B traces |
 | D19 | 2026-12-12 | Add S5 (PARK comparison) and S6 (formal statements for S2) | PARK is the closest published work and reviewers will compare with it; proofs raise the theory's weight at POMACS |
+| D20 | 2026-12-12 | R2 runs 10 seeds on agent-8b and mixed-hetero and 3 windows on the trace presets; the paper states both counts | The traces hold 3 windows of 1200 s, and window 3 is empty |
