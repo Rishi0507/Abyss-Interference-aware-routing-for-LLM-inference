@@ -1,0 +1,90 @@
+{
+  "listen": ":8080",
+  "policy": "abyss",
+  "chars_per_token": 2.081310782216259,
+  "slo": {
+    "ttft_base_s": 0.4,
+    "ttft_per_ktok_s": 0.06,
+    "tpot_s": 0.07
+  },
+  "engine": {
+    "max_num_seqs": 256,
+    "max_batched_tokens": 8192,
+    "page_tokens": 16,
+    "block_tokens": 512,
+    "prefix_caching": true,
+    "max_model_len": 131072,
+    "host_gb_per_gpu": 0,
+    "kv_tokens": 897136
+  },
+  "backends": [
+    {
+      "name": "gpu-8001",
+      "url": "http://localhost:8001",
+      "model": "llama-3.1-8b",
+      "hardware": "h200",
+      "tp": 1,
+      "scrape_metrics": true,
+      "efficiency": {
+        "gemm": 0.6246748036240495,
+        "gemm_half_tokens": 96,
+        "attention": 0.5583583223299488,
+        "bandwidth": 0.870533158511765,
+        "step_overhead_s": 0.002095839729391249,
+        "seq_overhead_s": 1.2e-05,
+        "reserve_bytes": 3000000000
+      }
+    },
+    {
+      "name": "gpu-8002",
+      "url": "http://localhost:8002",
+      "model": "llama-3.1-8b",
+      "hardware": "h200",
+      "tp": 1,
+      "scrape_metrics": true,
+      "efficiency": {
+        "gemm": 0.6372109208210901,
+        "gemm_half_tokens": 96,
+        "attention": 0.5417339069628706,
+        "bandwidth": 0.8365756723459156,
+        "step_overhead_s": 0.001996752633975099,
+        "seq_overhead_s": 1.2e-05,
+        "reserve_bytes": 3000000000
+      }
+    },
+    {
+      "name": "gpu-8003",
+      "url": "http://localhost:8003",
+      "model": "llama-3.1-8b",
+      "hardware": "h200",
+      "tp": 1,
+      "scrape_metrics": true,
+      "efficiency": {
+        "gemm": 0.6008155952476719,
+        "gemm_half_tokens": 96,
+        "attention": 0.5863890415551114,
+        "bandwidth": 0.8484750358968721,
+        "step_overhead_s": 0.0020167558868435633,
+        "seq_overhead_s": 1.2e-05,
+        "reserve_bytes": 3000000000
+      }
+    },
+    {
+      "name": "gpu-8004",
+      "url": "http://localhost:8004",
+      "model": "llama-3.1-8b",
+      "hardware": "h200",
+      "tp": 1,
+      "scrape_metrics": true,
+      "efficiency": {
+        "gemm": 0.6050465561758931,
+        "gemm_half_tokens": 96,
+        "attention": 0.5715197008769378,
+        "bandwidth": 0.8900744499954798,
+        "step_overhead_s": 0.0024274185483359485,
+        "seq_overhead_s": 1.2e-05,
+        "reserve_bytes": 3000000000
+      }
+    }
+  ]
+}

@@ -14,7 +14,7 @@ Updated on 2026-12-12.
 | 4 | Gateway cache view for `dynamo` and `sita` (#46) | Rishi | none | Done | Very good: Dynamo would have run cache-blind on GPUs (D16) |
 | 5 | R1 full results rerun (#47) | Rishi | C1, C2 | Done | Good: Abyss up to 1.5 points higher, 0 unexpected changes |
 | 5 | G1 GPU run: Abyss and Dynamo (#48) | Rishi | C1, #46 | Done | Very good: Abyss leads by 13.6 points at 1× and 76.0 at 2×, 0 failed of 7,000 |
-| 6 | G2 GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | C1, C2, #46 | Ready | Necessary |
+| 6 | G2 GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | C1, C2, #46 | In review | Good: Abyss leads `llm-d-sticky` by 2.2 points at 1× and 75.4 at 2×, 0 failed of 10,500. Moderate: size-interval leads Abyss by 1.3 points at 2× |
 | 6 | S1 size-interval diagnosis (#49) | Vidhi | none | Done | Very good: size-interval meets 0.0% to 0.1% of prompts above its cutoff (10% to 15% of requests) to keep its short pool clean; Abyss underprices long prefills with spare capacity and gives the fastest GPUs to the longest prompts on mixed-hetero. Confirmed on Rishi's machine |
 | 6 | S3 traffic-shift experiment | Vidhi | none | Ready | Necessary |
 | 6 | S4 self-tuning `abyss-pool` (#50) | Rishi | none | Done | Very good: tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases (+2.1 to +10.3; -3.1 on mixed-hetero at 1×). Bad: the self-tuning equal-load cutoff falls 3 to 16 points short (D17) |
