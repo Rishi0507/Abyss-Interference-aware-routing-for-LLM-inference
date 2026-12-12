@@ -247,7 +247,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
-| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
+| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | In review | |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
