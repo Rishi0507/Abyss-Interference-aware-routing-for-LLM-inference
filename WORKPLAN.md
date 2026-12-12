@@ -71,7 +71,7 @@ Checked on 2026-12-11.
 | `main` | PR #50 merged. CI green |
 | Merged since Phase 2 | #39 objective sensitivity, #40 `disagg-kv`, #41 GPU run 1 (G0), #42 `llm-d-sticky` (C2), #43 objective fix (C1), #44 `--out` and GPU type detection, #45 Phase 4b plan, #46 gateway cache view for `dynamo` and `sita` (D16), #48 GPU run G1 |
 | Results in `results/` | From R1 (#47, 2026-12-11): C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv`. They do not yet include the `abyss-pool` tuning family (#50); R2 adds it |
-| GPU | GPU run 1 (`results/gpu/`) and G1 (`results/gpu-g1/`) done (section 3). G2 (`results/gpu-g2/`) in review |
+| GPU | GPU run 1 (`results/gpu/`), G1 (`results/gpu-g1/`) and G2 (`results/gpu-g2/`) done (section 3) |
 | Known weakness | Tuned size-interval beats plain Abyss on toolagent-70b and mixed-hetero (Phase 4b). Tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases, all but mixed-hetero at 1x (#50) |
 | Modal credit | Rishi about $2 until 2027-01-01. Vidhi $30 |
 | Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
@@ -243,8 +243,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Merged | #47 |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
-| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | Rishi | C1, C2 | `gpu-run-g2` | In review | |
-| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | Blocked | |
+| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | Rishi | C1, C2 | `gpu-run-g2` | Done | #53 |
+| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
