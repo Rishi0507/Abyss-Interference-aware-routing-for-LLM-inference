@@ -280,6 +280,113 @@ where $c_r$ is the replica's prefill time per token and $h_r(q)$ its cached bloc
 
 The externality term of section 5.3 often produces the same split, because a long prefill next to running decodes is expensive, but it is not tied to a cutoff: when a replica has room, a long prompt costs little there. The cutoff rule is strong near capacity, where giving up on long prompts costs little in request count, and weaker with spare capacity, when there is room for long prompts that it does not use. The evaluation compares the two directly.
 
+### 7.1 When pricing separates long prompts
+
+This section derives when the price of section 5 sends a long prompt away from replicas that serve short ones. Let $q$ have $u$ uncached prompt tokens and let $D_r(u)$ be its prefill time on replica $r$.
+
+**Assumptions.** (A1) The time of a step is monotone and subadditive in its batch: for a batch $X$ and a prefill chunk $c$, $\max(\tau(X), p(c)) \le \tau(X \cup c) \le \tau(X) + p(c)$, where $p(c)$ is the time of a step that runs $c$ alone. The step model of [design.md](design.md) satisfies (A1) with its default and additive kernel shapes: compute time is linear in tokens with a matrix-multiply efficiency that rises with batch size, attention time is additive, the weights are read once per step, and the maximum of two sums is at most the sum of the maxima. `TestAddingAPrefillChunkIsMonotoneAndSubadditive` checks it on four deployments. The graph-padding shape pads decode-only batches and can break the lower bound by the padding. (A2) A request $j$ decodes in every step that carries a chunk of $q$ ("decodes throughout the prefill"). (A3) The router's estimates are those of section 5: $\hat P$ is nondecreasing in its first argument and lies in $[0, 1]$.
+
+Let $q$ be prefilled in chunks $c_1, \dots, c_k$ on $r$, with $X_i$ the batch of step $i$ without $c_i$, and let $D_r(u) = \sum_i p(c_i)$ be the prefill time of $q$ with that chunking.
+
+**Lemma 1 (delay).** Under (A1) and (A2), the delay $q$'s prefill adds to request $j$ satisfies
+
+```math
+D_r(u) - \sum_{i=1}^{k} \tau(X_i) \;\le\; \delta_j \;\le\; D_r(u), \qquad k = \left\lceil \frac{u}{B - n} \right\rceil
+```
+
+for a budget of $B$ tokens and $n$ decoding requests.
+
+*Proof.* Step $i$ lasts $\tau(X_i \cup c_i)$ instead of $\tau(X_i)$, and $j$ waits for every step. By (A1), $\max(0, p(c_i) - \tau(X_i)) \le \tau(X_i \cup c_i) - \tau(X_i) \le p(c_i)$. Summing over $i$ gives the bounds. $\square$
+
+The gap $\sum_i \tau(X_i)$ is $k$ decode steps, small next to $D_r(u)$ for a long prompt. For Llama 3.1 70B on four H100s with 32 decoding requests, the step model gives a delay of 0.27, 1.24, 2.90 and 7.51 s for prompts of 4k, 16k, 32k and 64k tokens, against prefill times of 0.29, 1.29, 2.99 and 7.68 s on an idle replica. Neither bound depends on $B$ except through $k$.
+
+**Lemma 2 (saturation).** Let $\hat P_j$ be request $j$'s estimated miss probability in the fork without $q$, over the requests that section 5.3 counts, and $M_r = \sum_{j \in r} w_j (1 - \hat P_j)$, the expected weighted number of them that meet their objectives. Under (A3),
+
+```math
+0 \;\le\; \mathrm{ext}_r(q) \;\le\; M_r .
+```
+
+If, in addition, $\hat P$ approaches 1 as its first argument grows without bound, then $\mathrm{ext}_r(q) \to M_r$ as the delays $v_j - b_j$ and $\delta_j$ grow without bound.
+
+*Proof.* Each $\Delta_j$ of section 5.3 has the form $w_j [\hat P(x'_j) - \hat P(x_j)]$ with $x'_j \ge x_j$: $v_j > b_j$ for a waiting request, and $\bar\tau'_j = \bar\tau_j + \delta_j / N_j \ge \bar\tau_j$ with $\delta_j \ge 0$ for a decoding one. By (A3), $0 \le \Delta_j \le w_j (1 - \hat P(x_j)) = w_j (1 - \hat P_j)$. Summing over $j$ and taking $\max(0, \cdot)$ gives the bounds. As $x'_j$ grows without bound, $\hat P(x'_j) \to 1$, so $\Delta_j \to w_j (1 - \hat P_j)$, and the sum converges to $M_r$. $\square$
+
+With the lognormal $\hat P$ of section 5.1 the limit holds. Lemma 1 links the two lemmas: a prompt whose prefill time $D_r(u)$ exceeds the remaining slack $N_j (P_j - \bar\tau_j)$ of a request pushes that request's estimated miss probability toward 1, so a long enough prompt has $\mathrm{ext}_r(q)$ close to $M_r$.
+
+**Proposition 1 (lost prompt).** Suppose $q$ is lost within $\eta$, meaning $\mathrm{own}_r(q) \ge w_q - \eta$ on every replica, and that its externality saturates within $\xi$, meaning $\mathrm{ext}_r(q) \ge M_r - \xi$ on every replica. Then the replica $r^\ast$ that Abyss chooses satisfies, for every replica $r$,
+
+```math
+M_{r^\ast} \;\le\; M_r + \eta + \xi + \big(K_r(q) - K_{r^\ast}(q)\big) + \epsilon \big(D_r(q) - D_{r^\ast}(q)\big).
+```
+
+*Proof.* Abyss minimizes $\mathrm{price}_r(q) = \mathrm{own}_r(q) + \mathrm{ext}_r(q) + K_r(q) + \epsilon D_r(q)$. Since $\mathrm{own}_r(q) \le w_q$ by (A3) and $\mathrm{ext}_r(q) \le M_r$ by Lemma 2, $\mathrm{price}_r(q) \le w_q + M_r + K_r(q) + \epsilon D_r(q)$. By the two hypotheses, $\mathrm{price}_{r^\ast}(q) \ge w_q - \eta + M_{r^\ast} - \xi + K_{r^\ast}(q) + \epsilon D_{r^\ast}(q)$. Optimality of $r^\ast$ gives $\mathrm{price}_{r^\ast}(q) \le \mathrm{price}_r(q)$; rearranging gives the claim. $\square$
+
+Up to the cache and tie-break terms, a lost prompt therefore goes to the replica with the fewest requests still meeting their objectives. Without eviction ($K = 0$) and with $\epsilon = 0.05$, that replica's $M$ is within $\eta + \xi$ plus a small tie-break term of the minimum. A prompt that can still meet its objective has own terms that differ across replicas by up to $w_q$. When the $M_r$ are close, as on a homogeneous fleet where no replica has given up its requests, Proposition 1 does not apply, and the own and cache terms decide.
+
+**Remark (reinforcement).** Placing a lost prompt on $r^\ast$ delays each of its requests by at least $D_{r^\ast}(u) - \sum_i \tau(X_i)$ (Lemma 1), which raises their miss probabilities and lowers $M_{r^\ast}$. The next lost prompt then meets the hypotheses of Proposition 1 with $r^\ast$ still the replica with the fewest requests at stake, unless its requests finish first. This is an argument about one decision at a time, not a proof that the pool persists. The pool of long prompts that forms is the set of replicas whose requests are already missing their objectives.
+
+**Consequences.** On the 70B presets an idle replica prefills even a 98k prompt within its TTFT objective ($D/T$ is 0.37 at 16k, 0.51 at 32k and 0.89 at 98k), so long prompts become lost only through queueing. The model predicts that:
+
+- separation appears with load as a threshold, not gradually with prompt length;
+- tighter objectives raise separation at a fixed load and looser ones lower it;
+- the chunk budget matters little, because the delay does not depend on it.
+
+Size-interval assignment isolates long prompts before any replica is lost. Abyss isolates them only after a replica is lost, and below that point every replica pays the delay $D_r(u)$. The externality term charges only the requests present at dispatch. It does not charge the short requests that arrive at $A$ during the prefill, about $\lambda_A D_A(u)$ of them for an arrival rate $\lambda_A$, and those are the requests a fixed pool protects. Running Abyss's pricing inside size pools recovers them (section 6.7 of the paper).
+
+**Check against the simulator.** `scripts/size-separation.py` runs `abyss` on the two homogeneous 70B presets, 3 trace windows per setting, and regenerates the tables below. "Top replica" is the replica that receives the most prompts of at least 32k tokens. At 0.25x few long prompts arrive, so their share on the top replica is high by chance.
+
+Separation appears between 0.75x and 1x on both traces:
+
+| Workload | Load | Abyss met | Prompts >= 32k on the top replica | Their share of its requests |
+|---|---|---|---|---|
+| toolagent-70b | 0.25x | 84.3% | 52% | 9% |
+| toolagent-70b | 0.5x | 80.8% | 35% | 5% |
+| toolagent-70b | 0.75x | 74.0% | 37% | 6% |
+| toolagent-70b | 1x | 76.6% | 83% | 40% |
+| toolagent-70b | 1.25x | 77.5% | 89% | 36% |
+| conversation-70b | 0.25x | 90.7% | 52% | 17% |
+| conversation-70b | 0.5x | 86.5% | 39% | 12% |
+| conversation-70b | 0.75x | 76.8% | 46% | 18% |
+| conversation-70b | 1x | 76.3% | 81% | 44% |
+| conversation-70b | 1.25x | 75.4% | 91% | 39% |
+
+At each dispatch, the most-lost replica is the one with the most in-flight requests that have already missed their TTFT objective (ties shared). Lost prompts go there; winnable ones go there about as often as chance (25%), and short ones avoid it:
+
+| Workload | Load | Prompt tokens | Abyss met | On the most-lost replica |
+|---|---|---|---|---|
+| toolagent-70b | 0.75x | <16k | 74% | 16% |
+| toolagent-70b | 0.75x | 16k-32k | 78% | 27% |
+| toolagent-70b | 0.75x | 32k-64k | 65% | 31% |
+| toolagent-70b | 0.75x | >=64k | 47% | 37% |
+| toolagent-70b | 1x | <16k | 79% | 2% |
+| toolagent-70b | 1x | 16k-32k | 67% | 28% |
+| toolagent-70b | 1x | 32k-64k | 21% | 77% |
+| toolagent-70b | 1x | >=64k | 2% | 96% |
+| conversation-70b | 0.75x | <16k | 78% | 16% |
+| conversation-70b | 0.75x | 16k-32k | 80% | 20% |
+| conversation-70b | 0.75x | 32k-64k | 61% | 36% |
+| conversation-70b | 0.75x | >=64k | 32% | 45% |
+| conversation-70b | 1x | <16k | 82% | 5% |
+| conversation-70b | 1x | 16k-32k | 74% | 21% |
+| conversation-70b | 1x | 32k-64k | 24% | 74% |
+| conversation-70b | 1x | >=64k | 2% | 94% |
+
+Tightening either objective raises separation and loosening lowers it, on both traces. A chunk budget of 16,384 tokens leaves separation within 2 points of the default 8,192; a budget of 2,048 lowers it by 10 to 17 points:
+
+| Setting | toolagent-70b met | toolagent-70b prompts >= 32k on the top replica | conversation-70b met | conversation-70b prompts >= 32k on the top replica |
+|---|---|---|---|---|
+| 0.75x | 74.0% | 37% | 76.8% | 46% |
+| 0.75x, TPOT objective 0.05 s | 72.0% | 54% | 76.6% | 68% |
+| 0.75x, TPOT objective 0.2 s | 80.0% | 34% | 81.0% | 32% |
+| 0.75x, TTFT objective x0.5 | 65.8% | 65% | 52.8% | 52% |
+| 1x | 76.6% | 83% | 76.3% | 81% |
+| 1x, TTFT objective x2 | 78.5% | 78% | 83.2% | 72% |
+| 1x, 2048 tokens per step | 64.2% | 73% | 75.4% | 64% |
+| 1x, 16384 tokens per step | 84.0% | 81% | 76.7% | 80% |
+
+The slack of present requests alone does not predict the threshold. A 32k prefill would push 3.0 short decoding requests past their TPOT objective on a toolagent-70b replica at 0.75x, where Abyss does not separate, and 1.1 on a conversation-70b replica at 1x, where it does. Without a lost replica, that delay falls on every replica alike and does not favor any of them.
+
+The numbers come from the machine that produced the committed results.
+
 ## 8. Sources of the equations
 
 | Equation | Section | Source |
