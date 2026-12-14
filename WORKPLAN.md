@@ -251,7 +251,7 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
-| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Ready | |
+| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | In review | #56 |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
@@ -574,3 +574,4 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D18 | 2026-12-12 | S2 states the separation condition through lost prompts, not the slack of present requests | A long prompt that will miss everywhere goes to the replica whose requests already miss (77% to 96% at 1x, chance 25%); the slack of present requests does not predict the load threshold on the two 70B traces |
 | D19 | 2026-12-12 | Add S5 (PARK comparison) and S6 (formal statements for S2) | PARK is the closest published work and reviewers will compare with it; proofs raise the theory's weight at POMACS |
 | D20 | 2026-12-12 | R2 runs 10 seeds on agent-8b and mixed-hetero and 3 windows on the trace presets; the paper states both counts | The traces hold 3 windows of 1200 s, and window 3 is empty |
+| D21 | 2026-12-14 | R2 also reruns `run-hybrid.sh` with the own tuned `abyss-pool` and runs `size-separation.py` | The hybrid table needs the own-cutoff column on the same held-out seeds as the tuning, and the S2 paragraph needs `results/separation.json` |

@@ -2,7 +2,7 @@
 
 Steps in the order they happen, from the Phase 3 plan in [WORKPLAN.md](WORKPLAN.md). Steps with the same order number can run at the same time. Claude updates this file together with the Status table in `WORKPLAN.md` at every handoff.
 
-Updated on 2026-12-12.
+Updated on 2026-12-14.
 
 | Order | Step | Owner | Depends on | Status | Result |
 |---|---|---|---|---|---|
@@ -22,7 +22,7 @@ Updated on 2026-12-12.
 | 7 | S2 pricing argument for size separation (#51) | Rishi | S1 | Done | Good: lost long prompts go to the replica whose requests already miss (77% to 96% at 1×), so separation appears with load; objectives and chunk budget move it as derived. A slack-only condition failed (D18) |
 | 7 | S5 comparison with PARK (arXiv 2611.34584) (#52) | Rishi | none | Done | Good: PARK prices compute and memory per replica for throughput and does not model interference or latency objectives, so Abyss's per-placement externality stays distinct |
 | 7 | S6 formal statements for S2, with proofs (#51) | Rishi | S2 | Done | Good: delay bound under chunked prefill, saturation bound ext ≤ M, and the lost-prompt placement, with proofs; the step model's subadditivity is unit-tested. Reinforcement of the pool stays an informal remark |
-| 8 | R2 rerun with more seeds | Rishi | R1, S3, S4 | Ready | Necessary; adds the `abyss-pool` tuning family; 10 seeds on generated workloads, 3 windows on traces (D20) |
+| 8 | R2 rerun with more seeds (#56) | Rishi | R1, S3, S4 | In review | Good: all 429 R1 runs reproduce; paired 95% intervals make conversation and tool-agent ties with size-interval, coding agent ahead (+6.6). Moderate: own-cutoff `abyss-pool` beats tuned size-interval in 4 of 8, ties 3, trails 1. Bad: mixed-GPU Abyss falls to 74.0% (-9.3 vs size-interval) |
 | 9 | W2 baseline and limitation text | Vidhi | W1, S1 | Blocked | Necessary |
 | 10 | Checkpoint: POMACS on 2027-01-11 or a later deadline (2026-12-28, D15) | Both | S1 to S4, R2 | Not started | Decision |
 | 11 | W3 final check and arXiv (2026-12-30) | Vidhi | W2, S2, R2 | Blocked | |
