@@ -68,11 +68,11 @@ Checked on 2026-12-11.
 
 | Item | State |
 |---|---|
-| `main` | PR #48 merged. CI green |
+| `main` | PR #50 merged. CI green |
 | Merged since Phase 2 | #39 objective sensitivity, #40 `disagg-kv`, #41 GPU run 1 (G0), #42 `llm-d-sticky` (C2), #43 objective fix (C1), #44 `--out` and GPU type detection, #45 Phase 4b plan, #46 gateway cache view for `dynamo` and `sita` (D16), #48 GPU run G1 |
-| Results in `results/` | From the 2026-12-02 rerun. R1 (PR #47, in review) replaces them with C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv` |
-| GPU | GPU run 1 (`results/gpu/`) and G1 (`results/gpu-g1/`) done (section 3). G2 is ready on Vidhi's account |
-| Known weakness | Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero (Phase 4b). C1 fixed the loose-objective drop on agent-8b |
+| Results in `results/` | From R1 (#47, 2026-12-11): C1, `llm-d-sticky`, the `ttft-scale` files and tuned `disagg-kv`. They do not yet include the `abyss-pool` tuning family (#50); R2 adds it |
+| GPU | GPU run 1 (`results/gpu/`), G1 (`results/gpu-g1/`) and G2 (`results/gpu-g2/`) done (section 3) |
+| Known weakness | Tuned size-interval beats plain Abyss on toolagent-70b and mixed-hetero (Phase 4b). Tuned on its own, `abyss-pool` beats tuned size-interval in 7 of 8 held-out cases, all but mixed-hetero at 1x (#50) |
 | Modal credit | Rishi about $2 until 2027-01-01. Vidhi $30 |
 | Deadline | POMACS winter round: abstract 2027-01-04, paper 2027-01-11 |
 
@@ -116,15 +116,32 @@ Setup for both runs: Llama 3.1 8B Instruct, vLLM 0.10.1.1, 4 servers with one GP
 - Abyss's median TTFT prediction error is 16.2% at 1× and 21.9% at 2×.
 - At 2× Abyss sent long prompts to one server without any cutoff: server 8003 took 232 requests with a median prompt of 38k tokens (56% above 32k), the other three about 500 each with a median of 6k to 8k (2% to 3% above 32k). Evidence for S2.
 
+### 3.2b G2 attainment (2026-12-12, 4 × H200)
+
+| Load | Policy | Real | Simulator | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1× | Abyss | 90.4% | 86.9% | +3.5 | 349 ms | 7.7 s | 13.0 ms | 250 ms | 0 | 0 |
+| 1× | llm-d-sticky | 88.2% | 82.8% | +5.4 | 354 ms | 7.5 s | 12.9 ms | 283 ms | 0 | 0 |
+| 1× | Size-interval `sita:24576,1` | 82.1% | 78.3% | +3.8 | 282 ms | 28.7 s | 8.9 ms | 266 ms | 58 | 0 |
+| 2× | Abyss | 80.2% | 76.3% | +3.9 | 462 ms | 28.6 s | 27.3 ms | 301 ms | 64 | 0 |
+| 2× | llm-d-sticky | 4.8% | 41.3% | -36.5 | 6.6 s | 24.7 s | 124.8 ms | 324 ms | 1 | 0 |
+| 2× | Size-interval `sita:24576,1` | 81.5% | 78.5% | +3.0 | 265 ms | 29.5 s | 14.0 ms | 276 ms | 155 | 0 |
+
+- Abyss leads `llm-d-sticky` by 2.2 points at 1× and 75.4 at 2×, and size-interval by 8.3 points at 1×. Size-interval leads Abyss by 1.3 points at 2×, as the simulator predicted (2.2). 0 failed requests of 10,500.
+- The simulator ranks the policies correctly at both loads (rank correlation 1.00). It underestimated Abyss again, in all six real Abyss runs so far. Its mean absolute difference is 4.2 points at 1× and 14.5 at 2×, almost all from `llm-d-sticky` at 2×, which it overestimated by 36.5 points.
+- Abyss's median TTFT prediction error is 14.1% at 1× and 21.5% at 2×.
+- Modal assigned H200 for a request of `H100`, as in GPU run 1 (109.5 GiB of KV memory per server). The first launch was cancelled after calibration when the laptop running the client went to sleep, despite `--detach`; the relaunch wrote to `/g2b` on the volume and recalibrated.
+
 ### 3.3 Caveats to state in the paper
 
 | Caveat | Severity |
 |---|---|
 | llm-d predicted latency is our reimplementation; its predictor is our replica model, not llm-d's XGBoost sidecar | Medium |
 | One run per router, one trace window, no error bars | Medium |
-| One configuration: 8B model, 4 GPUs (H200 for run 1, H100 for G1), one trace | Medium |
+| One configuration: 8B model, 4 GPUs (H200 for run 1 and G2, H100 for G1), one trace | Medium |
 | Dynamo is our reimplementation with its own prefix tree in the gateway (D16); the simulator underestimated it by 10.9 points at 1× | Medium |
 | The simulator is less accurate for llm-d (5 and 9 points) than for Abyss, always in llm-d's favor | Low |
+| The simulator overestimated `llm-d-sticky` at 2× by 36.5 points (G2); the ranking still matched | Medium |
 | 1 failed request of 1,750 at 2× | Very low |
 
 ## 4. Goals and non-goals
@@ -224,15 +241,17 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | G0 | First GPU results and this plan | Rishi | Vidhi | none | `gpu-run-1` | Merged | #41 |
 | C1 | Abyss objective fix | Vidhi | Rishi | none | `abyss-objective` | Merged | #43 |
 | C2 | llm-d current default router | Vidhi | Rishi | none | `llm-d-sticky` | Merged | #42 |
-| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Ready | |
+| R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Merged | #47 |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
-| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | none | C1, C2 | none | Ready | |
+| G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | Rishi | C1, C2 | `gpu-run-g2` | Done | #53 |
 | W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
-| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Ready | |
-| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Blocked | |
-| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Ready | |
-| S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Ready | |
-| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Blocked | |
+| S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
+| S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
+| S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Merged | #54 |
+| S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
+| S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
+| S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
+| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Ready | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
@@ -458,9 +477,27 @@ Tuned size-interval beats Abyss on toolagent-70b and mixed-hetero. These steps f
 
 **Done when:** merged. Unblocks R2 (with S3).
 
+### S5 Comparison with PARK (Rishi)
+
+PARK (arXiv 2611.34584, November 2026) prices compute and memory with dual variables from a fluid model to route multi-turn sessions and retain KV cache, evaluated on up to 128 H200 GPUs. Reviewers will compare Abyss with it.
+
+1. Read the paper and list where Abyss and PARK differ: what is priced (per-request externality on co-located requests against fleet-level dual prices), the objective, the time scale, and what each needs to know.
+2. Add PARK to related work in `scripts/build_paper.py` and to the references, and one sentence in the introduction if the overlap needs it.
+3. If PARK's design suggests a baseline that fits the simulator, note it as a candidate for G3 or a later round. Do not add it before R2.
+
+**Done when:** merged.
+
+### S6 Formal statements for S2 (Rishi)
+
+1. Write section 7.1 of `docs/theory.md` as numbered statements with proofs: the delay bound under chunked prefill, the saturation bound `ext_r(q) <= M_r`, and the placement of a lost prompt. State each assumption.
+2. Carry the statements into the paper with the proofs in the appendix.
+3. Same branch and PR as S2 (#51).
+
+**Done when:** merged with S2.
+
 ### R2 10-seed rerun (Rishi)
 
-1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them with `SEEDS=10` on Rishi's machine (D7). Other scripts keep R1's results.
+1. Add a `SEEDS` variable to `scripts/run-benchmarks.sh`, `run-tuning.sh` and `run-shift.sh` (default 3), and run them on Rishi's machine (D7) with `SEEDS=10` for agent-8b and mixed-hetero, which are generated, and all 3 windows for the trace presets and the shift trace (D20). Run `run-tuning.sh` before `run-shift.sh`. Other scripts keep R1's results. `run-tuning.sh` now includes the `abyss-pool` family (#50); update the report and paper text that says `abyss-pool` inherits the size-interval cutoff, and use its own tuned setting in the hybrid section.
 2. Report 95% confidence intervals in the headline tables; differences inside them are ties.
 3. `report.py` and `build_paper.py`; compare with R1: only seed counts, intervals, new policies and timing may change.
 
@@ -510,7 +547,7 @@ Fresh clone of `main`: build, tests, `report.py` and `build_paper.py` produce no
 | Smoke tests (2) | Rishi | `abyss`, 1 GPU | ~$0.35 | Done |
 | GPU run 1 | Rishi | `abyss`, `llm-d-predicted` | ~$13 | Done |
 | G1 | Rishi | `abyss`, `dynamo` | ~$15 (4 × H100, 45 min) | Done |
-| G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$19 to $21 | Planned |
+| G2 | Vidhi | `abyss`, `sita:24576,1`, `llm-d-sticky` | ~$20 to $22 (4 × H200, 62 min, plus a cancelled first launch) | Done |
 | G3 | Rishi, January credit | `abyss`, `llm-d-predicted`, `dynamo` | ~$20 | Optional |
 | G4 | Vidhi, January credit | `abyss`, tuned `sita`, tuned `abyss-pool` | ~$13 to $20 | Optional |
 
@@ -536,3 +573,7 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D14 | 2026-12-11 | S1, S3 and G4 proposed for Vidhi; S2, S4 and R2 for Rishi | Vidhi diagnosed C1; R2 must run on Rishi's machine (D7). Needs Vidhi's confirmation |
 | D15 | 2026-12-11 | On 2026-12-28, decide between POMACS on 2027-01-11 and a later deadline | If S1 to S4 are not solid by then, choose between the honest version now and a stronger version later, not in the last week |
 | D16 | 2026-12-11 | Without engine cache contents, `dynamo` and `sita` use a prefix tree of their own decisions, and GPU predictions run with `--precise-cache=false` | The gateway has no engine cache view, so on GPUs `dynamo` saw no cache hits and `sita` treated every prompt as uncached; the simulator gave them exact contents. Simulator results are unchanged (golden check with 10 policies) |
+| D17 | 2026-12-11 | Tune `abyss-pool` as its own family; keep `abyss-pool-auto` as a documented negative result | Held out, tuned `abyss-pool` beats tuned size-interval in 7 of 8 cases. The equal-load cutoff sits 1.3 to 1.9 times above the best cutoff on every workload, and no single correction factor is safe |
+| D18 | 2026-12-12 | S2 states the separation condition through lost prompts, not the slack of present requests | A long prompt that will miss everywhere goes to the replica whose requests already miss (77% to 96% at 1x, chance 25%); the slack of present requests does not predict the load threshold on the two 70B traces |
+| D19 | 2026-12-12 | Add S5 (PARK comparison) and S6 (formal statements for S2) | PARK is the closest published work and reviewers will compare with it; proofs raise the theory's weight at POMACS |
+| D20 | 2026-12-12 | R2 runs 10 seeds on agent-8b and mixed-hetero and 3 windows on the trace presets; the paper states both counts | The traces hold 3 windows of 1200 s, and window 3 is empty |

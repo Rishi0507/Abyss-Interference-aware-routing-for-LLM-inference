@@ -99,3 +99,36 @@ func TestKernelShapes(t *testing.T) {
 		}
 	}
 }
+
+// Assumption (A1) of docs/theory.md section 7.1.
+func TestAddingAPrefillChunkIsMonotoneAndSubadditive(t *testing.T) {
+	deps := []Deployment{{ModelKey: "llama-3.1-70b", HardwareKey: "h100", TP: 4}, {ModelKey: "llama-3.1-8b", HardwareKey: "h100", TP: 1},
+		{ModelKey: "qwen3-32b", HardwareKey: "a100", TP: 2}, {ModelKey: "qwen3-32b", HardwareKey: "l40s", TP: 4}}
+	for _, d := range deps {
+		base, err := NewReplica(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, shape := range []string{"", "additive"} {
+			r := *base
+			r.Shape = shape
+			for _, n := range []int{1, 8, 64, 200} {
+				for _, c := range []int{64, 2048, 8192 - n} {
+					for _, ctx := range []int{0, 30000, 90000} {
+						var x, ch, both Batch
+						for i := 0; i < n; i++ {
+							x.Add(1, 4000+97*i, true)
+							both.Add(1, 4000+97*i, true)
+						}
+						ch.Add(c, ctx, false)
+						both.Add(c, ctx, false)
+						tx, tc, tb := r.StepTime(x), r.StepTime(ch), r.StepTime(both)
+						if tb < math.Max(tx, tc)-1e-12 || tb > tx+tc+1e-12 {
+							t.Fatalf("%s %s n=%d c=%d ctx=%d: %g not in [%g, %g]", d.ModelKey, shape, n, c, ctx, tb, math.Max(tx, tc), tx+tc)
+						}
+					}
+				}
+			}
+		}
+	}
+}

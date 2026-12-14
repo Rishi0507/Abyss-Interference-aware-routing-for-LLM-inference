@@ -29,6 +29,7 @@ type AbyssConfig struct {
 	Candidates   int     `json:"candidates"`
 	PoolCutoff   int     `json:"pool_cutoff"`
 	PoolLong     int     `json:"pool_long"`
+	PoolAuto     bool    `json:"pool_auto"`
 }
 
 func DefaultAbyss() AbyssConfig {
@@ -65,6 +66,15 @@ func init() {
 	variant("abyss-k8", func(c *AbyssConfig) { c.Candidates = 8 })
 	variant("abyss-k4", func(c *AbyssConfig) { c.Candidates = 4 })
 	variant("abyss-pool", func(c *AbyssConfig) { c.PoolCutoff, c.PoolLong = 16384, -1 })
+	variant("abyss-pool-auto", func(c *AbyssConfig) { c.PoolAuto, c.PoolLong = true, -1 })
+	registerParams("abyss-pool-auto", func(seed uint64, a []float64) (Policy, error) {
+		if err := want(a, 1); err != nil {
+			return nil, err
+		}
+		c := DefaultAbyss()
+		c.PoolAuto, c.PoolLong = true, int(a[0])
+		return NewAbyss("abyss-pool-auto", c), nil
+	})
 	registerParams("abyss-pool", func(seed uint64, a []float64) (Policy, error) {
 		if err := want(a, 2); err != nil {
 			return nil, err
@@ -83,12 +93,17 @@ type Abyss struct {
 	pop     *reuseModel
 	refSLO  float64
 	pools   *sita
+	auto    *autoCutoff
 }
 
 func NewAbyss(name string, cfg AbyssConfig) *Abyss {
 	p := &Abyss{cfg: cfg, name: name, lengths: newLengthModel(256), pop: newReuseModel(3600)}
 	if cfg.PoolCutoff > 0 {
 		p.pools = &sita{cutoff: cfg.PoolCutoff, long: cfg.PoolLong}
+	}
+	if cfg.PoolAuto {
+		p.pools = &sita{cutoff: 1, long: cfg.PoolLong}
+		p.auto = newAutoCutoff()
 	}
 	return p
 }
@@ -200,7 +215,14 @@ func (p *Abyss) pool(f *Fleet, bs []*Backend, r *Request) []*Backend {
 		return bs
 	}
 	p.pools.ensure(f)
-	long := r.Input > p.cfg.PoolCutoff
+	cutoff := p.cfg.PoolCutoff
+	if p.auto != nil {
+		if !p.auto.ready() {
+			return bs
+		}
+		cutoff = p.auto.cutoff
+	}
+	long := r.Input > cutoff
 	var out []*Backend
 	for _, b := range bs {
 		if p.pools.pool[b.Index] == long {
@@ -447,6 +469,10 @@ func (p *Abyss) cacheExternality(src *engine.Engine, tw *twin, r *Request, hit i
 
 func (p *Abyss) Dispatched(f *Fleet, r *Request) {
 	p.ensure(f)
+	if p.auto != nil {
+		p.pools.ensure(f)
+		p.auto.observe(r.Input, capacityShare(p.pools))
+	}
 	p.pop.touch(r.Hashes, f.Now)
 	tw := p.twins[r.Backend]
 	tw.sync(f.Now)

@@ -211,6 +211,7 @@ type Spec struct {
 	Seeds    int
 	SeedList []int
 	Timeline bool
+	Records  bool
 	Parallel int
 }
 
@@ -287,7 +288,7 @@ func RunSweep(p Preset, spec Spec, progress func(done, total int, r Run)) (*Swee
 			if err != nil {
 				run.Err = err.Error()
 			} else {
-				res, err := cluster.Run(cfg, loads[j.seed].Scale(j.scale), pol, cluster.Options{Timeline: spec.Timeline})
+				res, err := cluster.Run(cfg, loads[j.seed].Scale(j.scale), pol, cluster.Options{Timeline: spec.Timeline, KeepRecords: spec.Records})
 				if err != nil {
 					run.Err = err.Error()
 				}

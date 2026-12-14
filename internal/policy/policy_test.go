@@ -550,3 +550,59 @@ func TestGatewayRoutersFollowTheirOwnCacheView(t *testing.T) {
 		}
 	}
 }
+
+func TestEqualLoadCutoff(t *testing.T) {
+	var lens []int
+	for i := 1; i <= 100; i++ {
+		lens = append(lens, i)
+	}
+	if c := equalLoadCutoff(lens, 0.25); c != 87 {
+		t.Fatalf("cutoff %d, want 87: prompts 88 to 100 carry 1,222 of 5,050 tokens", c)
+	}
+	if c := equalLoadCutoff(lens, 0); c != 100 {
+		t.Fatalf("cutoff %d with no long capacity, want 100 (nothing long)", c)
+	}
+}
+
+func TestAbyssPoolAutoLearnsItsCutoff(t *testing.T) {
+	p, err := New("abyss-pool-auto", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.(*Abyss)
+	f := fleet(t, 4)
+	for i := 0; i < 199; i++ {
+		in := 100
+		if i%2 == 1 {
+			in = 2000
+		}
+		dispatchTo(p, f, request(int64(i), 0, in, nil), 0)
+	}
+	if a.auto.ready() {
+		t.Fatal("cutoff set before the warm-up")
+	}
+	if got := a.pool(f, f.Backends, request(500, 0, 3000, nil)); len(got) != 4 {
+		t.Fatalf("pool has %d replicas before the warm-up, want all 4", len(got))
+	}
+	dispatchTo(p, f, request(199, 0, 2000, nil), 0)
+	if a.auto.cutoff != 2000 {
+		t.Fatalf("cutoff %d, want 2000", a.auto.cutoff)
+	}
+	if got := a.pool(f, f.Backends, request(501, 0, 3000, nil)); len(got) != 1 || got[0].Index != 3 {
+		t.Fatalf("long prompt pool %v, want the long replica 3", got)
+	}
+	if got := a.pool(f, f.Backends, request(502, 0, 100, nil)); len(got) != 3 {
+		t.Fatalf("short prompt pool has %d replicas, want 3", len(got))
+	}
+}
+
+func TestAbyssPoolAutoParameters(t *testing.T) {
+	for _, s := range []string{"abyss-pool-auto", "abyss-pool-auto:1", "abyss-pool-auto:2"} {
+		if _, err := New(s, 1); err != nil {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+	if _, err := New("abyss-pool-auto:1,2", 1); err == nil {
+		t.Error("abyss-pool-auto:1,2 should fail")
+	}
+}

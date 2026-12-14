@@ -1,0 +1,104 @@
+{
+ "1.0": {
+  "runs": [
+   {
+    "policy": "abyss",
+    "attainment": 0.904,
+    "sim": 0.8685714285714285,
+    "ttft_p50": 0.34850151399999996,
+    "ttft_p99": 7.716018791659998,
+    "tpot_p50": 0.012969790752897793,
+    "tpot_p99": 0.25006064737999983,
+    "requests": 1750,
+    "abandoned": 0,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": 0.1414837386535528,
+    "tpot_pred_error": 0.2943311443404675
+   },
+   {
+    "policy": "llm-d-sticky",
+    "attainment": 0.8817142857142857,
+    "sim": 0.828,
+    "ttft_p50": 0.354498878,
+    "ttft_p99": 7.5006780855,
+    "tpot_p50": 0.012925835907345,
+    "tpot_p99": 0.28328763086769027,
+    "requests": 1750,
+    "abandoned": 0,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": null,
+    "tpot_pred_error": null
+   },
+   {
+    "policy": "sita_24576_1",
+    "attainment": 0.8211428571428572,
+    "sim": 0.7828571428571428,
+    "ttft_p50": 0.281712638,
+    "ttft_p99": 28.725159332719997,
+    "tpot_p50": 0.008930232610810546,
+    "tpot_p99": 0.2661132058324186,
+    "requests": 1750,
+    "abandoned": 58,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": null,
+    "tpot_pred_error": null
+   }
+  ],
+  "sim_mean_abs_diff": 0.04247619047619052,
+  "sim_rank_correlation": 1.0
+ },
+ "2.0": {
+  "runs": [
+   {
+    "policy": "sita_24576_1",
+    "attainment": 0.8148571428571428,
+    "sim": 0.7845714285714286,
+    "ttft_p50": 0.265395085,
+    "ttft_p99": 29.54554182682,
+    "tpot_p50": 0.013975323843912507,
+    "tpot_p99": 0.2756042275425967,
+    "requests": 1750,
+    "abandoned": 155,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": null,
+    "tpot_pred_error": null
+   },
+   {
+    "policy": "abyss",
+    "attainment": 0.8022857142857143,
+    "sim": 0.7628571428571429,
+    "ttft_p50": 0.46239469850000003,
+    "ttft_p99": 28.553603816000013,
+    "tpot_p50": 0.027257571491935487,
+    "tpot_p99": 0.3004811210293589,
+    "requests": 1750,
+    "abandoned": 64,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": 0.21474420340647482,
+    "tpot_pred_error": 0.2644943654808332
+   },
+   {
+    "policy": "llm-d-sticky",
+    "attainment": 0.048,
+    "sim": 0.4125714285714286,
+    "ttft_p50": 6.616203155,
+    "ttft_p99": 24.71369420776,
+    "tpot_p50": 0.12482137698821219,
+    "tpot_p99": 0.32368130215037016,
+    "requests": 1750,
+    "abandoned": 1,
+    "failed": 0,
+    "rejected": 0,
+    "ttft_pred_error": null,
+    "tpot_pred_error": null
+   }
+  ],
+  "sim_mean_abs_diff": 0.14476190476190473,
+  "sim_rank_correlation": 1.0
+ }
+}

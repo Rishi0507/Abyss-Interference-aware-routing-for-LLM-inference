@@ -11,4 +11,5 @@ sh scripts/run-sensitivity.sh
 sh scripts/run-scaling.sh
 sh scripts/run-microbench.sh
 sh scripts/run-calibration.sh
+python scripts/size-separation.py --out results/separation.json > /dev/null
 python scripts/plot.py

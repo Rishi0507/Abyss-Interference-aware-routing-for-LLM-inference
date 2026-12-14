@@ -2,17 +2,17 @@ goos: windows
 goarch: amd64
 pkg: github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/policy
 cpu: AMD Ryzen 3 3250U with Radeon Graphics         
-BenchmarkAbyssDecision/replicas=8/all-4         	     200	    286277 ns/op
-BenchmarkAbyssDecision/replicas=8/all-parallel-4         	     200	    282397 ns/op
-BenchmarkAbyssDecision/replicas=8/k8-4                   	     200	    309564 ns/op
-BenchmarkAbyssDecision/replicas=16/all-4                 	     200	    645053 ns/op
-BenchmarkAbyssDecision/replicas=16/all-parallel-4        	     200	    245190 ns/op
-BenchmarkAbyssDecision/replicas=16/k8-4                  	     200	    258808 ns/op
-BenchmarkAbyssDecision/replicas=32/all-4                 	     200	   1132326 ns/op
-BenchmarkAbyssDecision/replicas=32/all-parallel-4        	     200	    693062 ns/op
-BenchmarkAbyssDecision/replicas=32/k8-4                  	     200	    368873 ns/op
-BenchmarkAbyssDecision/replicas=64/all-4                 	     200	   1992535 ns/op
-BenchmarkAbyssDecision/replicas=64/all-parallel-4        	     200	   1204644 ns/op
-BenchmarkAbyssDecision/replicas=64/k8-4                  	     200	    319810 ns/op
+BenchmarkAbyssDecision/replicas=8/all-4         	     200	    296318 ns/op
+BenchmarkAbyssDecision/replicas=8/all-parallel-4         	     200	    136794 ns/op
+BenchmarkAbyssDecision/replicas=8/k8-4                   	     200	    258654 ns/op
+BenchmarkAbyssDecision/replicas=16/all-4                 	     200	    781956 ns/op
+BenchmarkAbyssDecision/replicas=16/all-parallel-4        	     200	    284033 ns/op
+BenchmarkAbyssDecision/replicas=16/k8-4                  	     200	    336628 ns/op
+BenchmarkAbyssDecision/replicas=32/all-4                 	     200	   1343952 ns/op
+BenchmarkAbyssDecision/replicas=32/all-parallel-4        	     200	    593756 ns/op
+BenchmarkAbyssDecision/replicas=32/k8-4                  	     200	    315626 ns/op
+BenchmarkAbyssDecision/replicas=64/all-4                 	     200	   2652104 ns/op
+BenchmarkAbyssDecision/replicas=64/all-parallel-4        	     200	   1184144 ns/op
+BenchmarkAbyssDecision/replicas=64/k8-4                  	     200	    317860 ns/op
 PASS
-ok  	github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/policy	3.010s
+ok  	github.com/Rishi0507/Abyss-Interference-aware-routing-for-LLM-inference/internal/policy	3.104s
