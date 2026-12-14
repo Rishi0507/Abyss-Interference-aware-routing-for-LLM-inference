@@ -584,9 +584,36 @@ Prediction error is measured against the real first token of each dispatched req
 | Decode step, batch 16 | 10.9 ms | 11.0 ms | 8.5 ms |
 | Decode step, batch 32 | 11.8 ms | 11.8 ms | 9.1 ms |
 
+## Real GPUs
+
+Llama 3.1 8B Instruct on vLLM on 4 H100 GPUs and 4 H200 GPUs, one server per GPU, replaying one window of the Mooncake conversation trace through the Abyss gateway. Objectives: TTFT within 0.4 s plus 0.06 s per 1k prompt tokens and TPOT within 70 ms. The servers restart before every policy so each starts with an empty prefix cache. The simulated attainment comes from `abyss bench` on the same requests, servers and objectives, with each server's model calibrated on that server. The first H200 run started from the H100 performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.
+
+On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% at 2×, against 69.6% and 9.7% for llm-d predicted-latency routing; in a second launch, for 85.0% of requests at 1× and 79.4% at 2×, against 71.4% and 3.4% for the Dynamo KV router; in a third launch, for 90.4% of requests at 1× and 80.2% at 2×, against 88.2% and 4.8% for llm-d sticky-until-saturated routing and 82.1% and 81.5% for the tuned size-interval heuristic (24k cutoff). The simulator's attainment differed from the measurement by 6.7 points on average and by at most 4.1 for Abyss. The largest difference was 36.5 points, for llm-d sticky-until-saturated routing at 2×, and the simulator ranked the policies in the measured order at every load. Calibration fitted each server's step times with a median error of 0.9% to 4.0%, and Abyss's median TTFT prediction error was 14% to 24%.
+
+| GPU | Load | Policy | Measured | Simulated | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H200 | 1× | Abyss | 87.4% | 87.0% | +0.4 | 362 ms | 8.55 s | 13.6 ms | 266 ms | 0 of 1,750 | 0 |
+| H200 | 1× | llm-d predicted latency | 69.6% | 74.6% | -5.0 | 632 ms | 7.21 s | 35.1 ms | 267 ms | 0 of 1,750 | 0 |
+| H200 | 2× | Abyss | 78.6% | 75.3% | +3.3 | 456 ms | 28.8 s | 30.9 ms | 288 ms | 83 of 1,750 | 0 |
+| H200 | 2× | llm-d predicted latency | 9.7% | 18.9% | -9.2 | 1.37 s | 29.4 s | 109.7 ms | 343 ms | 41 of 1,750 | 1 |
+| H100 | 1× | Abyss | 85.0% | 81.5% | +3.4 | 469 ms | 9.53 s | 20.8 ms | 294 ms | 0 of 1,750 | 0 |
+| H100 | 1× | Dynamo KV router | 71.4% | 60.5% | +10.9 | 573 ms | 8.47 s | 23.1 ms | 281 ms | 0 of 1,750 | 0 |
+| H100 | 2× | Abyss | 79.4% | 75.3% | +4.1 | 449 ms | 29.4 s | 32.2 ms | 184 ms | 128 of 1,750 | 0 |
+| H100 | 2× | Dynamo KV router | 3.4% | 4.9% | -1.5 | 24.0 s | 29.4 s | 78.1 ms | 267 ms | 84 of 1,750 | 0 |
+| H200 | 1× | Abyss | 90.4% | 86.9% | +3.5 | 349 ms | 7.72 s | 13.0 ms | 250 ms | 0 of 1,750 | 0 |
+| H200 | 1× | llm-d sticky until saturated | 88.2% | 82.8% | +5.4 | 354 ms | 7.50 s | 12.9 ms | 283 ms | 0 of 1,750 | 0 |
+| H200 | 1× | Size-interval (24k cutoff, 1 long replica) | 82.1% | 78.3% | +3.8 | 282 ms | 28.7 s | 8.9 ms | 266 ms | 58 of 1,750 | 0 |
+| H200 | 2× | Abyss | 80.2% | 76.3% | +3.9 | 462 ms | 28.6 s | 27.3 ms | 300 ms | 64 of 1,750 | 0 |
+| H200 | 2× | Size-interval (24k cutoff, 1 long replica) | 81.5% | 78.5% | +3.0 | 265 ms | 29.5 s | 14.0 ms | 276 ms | 155 of 1,750 | 0 |
+| H200 | 2× | llm-d sticky until saturated | 4.8% | 41.3% | -36.5 | 6.62 s | 24.7 s | 124.8 ms | 324 ms | 1 of 1,750 | 0 |
+
+Abandoned requests count as misses. TTFT and TPOT percentiles cover completed requests. `scripts/gpu/` contains the procedure and `results/gpu*/` the measurements, including every request.
+
+The per-request logs at 2× show where the difference comes from. Abyss sent the longest prompts to one server (median prompt 38,615 tokens against 5,774 to 8,518 on the others). That server met both objectives for 3% of its 204 requests, while the other three met them for 85% to 91% with a median TPOT of 29 to 31 ms. With llm-d predicted-latency routing, each of the 4 servers received 22% to 28% of the prompts over 16k tokens; every server's median TPOT rose to 96 to 120 ms against the 70 ms objective, and 1,390 of 1,750 requests missed it.
+
 ## Limitations
 
-- Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so.
+- Simulation: the main results come from a simulator. One GPU configuration checks it with 5 policies at 2 loads on one trace window, where Abyss's simulated attainment was within 4.1 points of the measurement and the largest difference was 36.5 points, for llm-d sticky-until-saturated routing at 2×. Larger models, larger fleets and the other workloads have not been run on GPUs.
 - Replica model: Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -1.5 to +0.5 points. Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.
 - Reimplemented baselines: they follow public documentation and either default or held-out tuned parameters, not the original code.
 - Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.

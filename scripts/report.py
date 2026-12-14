@@ -737,15 +737,32 @@ def calibration_sentence(D):
 
 
 def gpu_name(g):
-    return g["meta"].get("gpu", "unknown").replace("NVIDIA ", "")
+    return g["meta"].get("gpu", "unknown").replace("NVIDIA ", "").split()[0]
 
 
 def gpu_rows(D):
     rows = []
     for d, g in D.gpu.items():
         for s, v in sorted(g["summary"].items(), key=lambda kv: float(kv[0])):
-            rows += [{"run": d, "gpu": gpu_name(g), "scale": float(s), **r} for r in v["runs"]]
+            rows += sorted(({"run": d, "gpu": gpu_name(g), "scale": float(s), **r, "file": r["policy"], "policy": gpu_spec(r["policy"])} for r in v["runs"]), key=lambda r: r["policy"] != "abyss")
     return rows
+
+
+# Run files name tuned policies like sita_24576_1.
+def gpu_spec(name):
+    return re.sub(r"^([a-z-]+)_(\d+)_(\d+)$", r"\1:\2,\3", name)
+
+
+def gpu_phrase(p):
+    return phrase(p) if ":" not in p else "the tuned " + PHRASE.get(family(p), family(p)).removeprefix("the ") + f" ({int(p.split(':')[1].split(',')[0]) // 1024}k cutoff)"
+
+
+def gpu_error(rows):
+    ab = [abs(r["attainment"] - r["sim"]) for r in rows if r["policy"] == "abyss"]
+    w = max(rows, key=lambda r: abs(r["attainment"] - r["sim"]))
+    groups = {(r["run"], r["scale"]) for r in rows}
+    order = all(sorted((r for r in rows if (r["run"], r["scale"]) == k), key=lambda r: -r["attainment"]) == sorted((r for r in rows if (r["run"], r["scale"]) == k), key=lambda r: -r["sim"]) for k in groups)
+    return max(ab) if ab else 0, w, order
 
 
 def gpu_setup(D):
@@ -770,7 +787,7 @@ def gpu_sentence(D):
         mine = [r for r in here if r["policy"] == "abyss"]
         others = list(dict.fromkeys(r["policy"] for r in here if r["policy"] != "abyss"))
         if mine and others:
-            vs = [join([pct(r["attainment"]) for r in here if r["policy"] == p]) + " for " + phrase(p) for p in others]
+            vs = [join([pct(r["attainment"]) for r in here if r["policy"] == p]) + " for " + gpu_phrase(p) for p in others]
             own = [f"{pct(r['attainment'])}{' of requests' if i == 0 else ''} at {r['scale']:g}×" for i, r in enumerate(mine)]
             clauses.append(join(own) + ", against " + join(vs))
     diffs = [abs(r["attainment"] - r["sim"]) for r in rows]
@@ -778,8 +795,11 @@ def gpu_sentence(D):
     ot = [r["attainment"] - r["sim"] for r in rows if r["policy"] != "abyss"]
     errs = [r["ttft_pred_error"] for r in rows if r["policy"] == "abyss"]
     fits = [c["median_abs_rel_error"] for g in D.gpu.values() for c in g["calib"]]
-    out = ("On real GPUs, Abyss met both objectives for " + "; in another launch, for ".join(clauses) + ". "
-           f"The simulator's attainment differed from the measurement by {100 * sum(diffs) / len(diffs):.1f} points on average and by at most {100 * max(diffs):.1f}.")
+    nth = ["", "; in a second launch, for ", "; in a third launch, for ", "; in a fourth launch, for "]
+    out = ("On real GPUs, Abyss met both objectives for " + "".join(nth[i] + c for i, c in enumerate(clauses)) + ". "
+           f"The simulator's attainment differed from the measurement by {100 * sum(diffs) / len(diffs):.1f} points on average and by at most {100 * gpu_error(rows)[0]:.1f} for Abyss. "
+           f"The largest difference was {100 * abs(gpu_error(rows)[1]['attainment'] - gpu_error(rows)[1]['sim']):.1f} points, for {gpu_phrase(gpu_error(rows)[1]['policy'])} at {gpu_error(rows)[1]['scale']:g}×"
+           + (", and the simulator ranked the policies in the measured order at every load." if gpu_error(rows)[2] else "."))
     if ab and ot and min(ab) >= 0 and max(ot) <= 0:
         out += " It underestimated Abyss and overestimated every other policy, so it did not inflate Abyss's lead."
     if fits:
@@ -814,7 +834,7 @@ def gpu_servers_sentence(D):
     slo = D.gpu[d]["gateway"]["slo"]
     parts = []
     for pol in dict.fromkeys(r["policy"] for r in rows if r["run"] == d and r["scale"] == top):
-        R = gpu_requests(D, d, pol, top)
+        R = gpu_requests(D, d, next(r["file"] for r in rows if r["policy"] == pol), top)
         if not R:
             continue
         sv = gpu_servers(R, slo)
@@ -827,7 +847,7 @@ def gpu_servers_sentence(D):
                          f"That server met both objectives for {pct(sv[big]['good'], 0)} of its {sv[big]['n']} requests, while the other three met them for {pct(min(v['good'] for v in rest), 0)} to {pct(max(v['good'] for v in rest), 0)} with a median TPOT of {1000 * min(v['tpot'] for v in rest):.0f} to {1000 * max(v['tpot'] for v in rest):.0f} ms.")
         elif pol != "abyss":
             sh = [v["long"] / nlong for v in sv.values()]
-            parts.append(f"With {phrase(pol)}, each of the {len(sv)} servers received {pct(min(sh), 0)} to {pct(max(sh), 0)} of the prompts over 16k tokens; "
+            parts.append(f"With {gpu_phrase(pol)}, each of the {len(sv)} servers received {pct(min(sh), 0)} to {pct(max(sh), 0)} of the prompts over 16k tokens; "
                          f"every server's median TPOT rose to {1000 * min(v['tpot'] for v in sv.values()):.0f} to {1000 * max(v['tpot'] for v in sv.values()):.0f} ms against the {1000 * slo['tpot_s']:.0f} ms objective, and {tmiss:,} of {len(R):,} requests missed it.")
     return (f"The per-request logs at {top:g}× show where the difference comes from. " + " ".join(parts)) if parts else ""
 
@@ -839,7 +859,9 @@ def gpu_hardware_note(D):
         capped = any(c["efficiency"]["bandwidth"] > 0.999 for c in g["calib"])
         name = gpu_name(g)
         if capped and name.lower() not in hw:
-            notes.append(f"The {name} run started from the {join(sorted(h.upper() for h in hw))} performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.")
+            same = [x for x in D.gpu.values() if gpu_name(x) == name]
+            nth = ["first", "second", "third"][same.index(g)] + " " if len(same) > 1 else ""
+            notes.append(f"The {nth}{name} run started from the {join(sorted(h.upper() for h in hw))} performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.")
     return " ".join(notes)
 
 
@@ -848,9 +870,9 @@ def gpu_limit(D):
         return "Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so."
     rows = gpu_rows(D)
     n = len({r["policy"] for r in rows})
-    diffs = [abs(r["attainment"] - r["sim"]) for r in rows]
+    ab, w, _ = gpu_error(rows)
     return (f"Simulation: the main results come from a simulator. One GPU configuration checks it with {n} {'policy' if n == 1 else 'policies'} at {len({r['scale'] for r in rows})} loads on one trace window, "
-            f"where the simulated attainment was within {100 * max(diffs):.1f} points of the measurement. Larger models, larger fleets and the other workloads have not been run on GPUs.")
+            f"where Abyss's simulated attainment was within {100 * ab:.1f} points of the measurement and the largest difference was {100 * abs(w['attainment'] - w['sim']):.1f} points, for {gpu_phrase(w['policy'])} at {w['scale']:g}×. Larger models, larger fleets and the other workloads have not been run on GPUs.")
 
 
 def md_gpu(D):

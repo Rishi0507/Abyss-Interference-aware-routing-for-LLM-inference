@@ -2,7 +2,7 @@
 
 Abyss is an interference-aware request router for LLM inference fleets. For every incoming request and every candidate replica, it rolls a model of that replica's scheduler forward twice, once with the request and once without, and dispatches the request to the replica that minimizes the expected number of latency-objective misses across all requests: the new one, the ones already running there, and the future requests that depend on the prefix cache it would evict.
 
-Abyss runs as an OpenAI-compatible gateway in front of vLLM, SGLang or any compatible server and requires no changes to the servers. The repository also contains the discrete-event fleet simulator, the baseline routers and the scripts used for the evaluation below. All reported results come from that simulator.
+Abyss runs as an OpenAI-compatible gateway in front of vLLM, SGLang or any compatible server and requires no changes to the servers. The repository also contains the discrete-event fleet simulator, the baseline routers and the scripts used for the evaluation below. <!-- source -->The main results come from that simulator, and a run on real GPUs checks it against measurements.<!-- /source -->
 
 ## Architecture
 
@@ -90,6 +90,8 @@ Loads are multiples of a reference rate: each trace's own arrival rate replayed 
 </p>
 
 `abyss-pool` runs Abyss's pricing inside the size-interval pools. <!-- hybrid -->With the same cutoff and pools, pricing inside the pools matches or beats least work inside the pools in all 14 distinct held-out comparisons, by up to 13.5 points. With the cutoff tuned for the size-interval heuristic, the combination leads every other policy at the reference rate on the tool and agent trace and the mixed-GPU fleet and trails plain Abyss on the conversation trace and the coding agent sessions. The cutoff remains the weak point: the size-interval setting tuned on one window of the conversation trace meets both objectives for 79% of requests there and for 64% on the held-out windows.<!-- /hybrid -->
+
+<!-- gpu -->On real GPUs, Abyss met both objectives for 87.4% of requests at 1× and 78.6% at 2×, against 69.6% and 9.7% for llm-d predicted-latency routing; in a second launch, for 85.0% of requests at 1× and 79.4% at 2×, against 71.4% and 3.4% for the Dynamo KV router; in a third launch, for 90.4% of requests at 1× and 80.2% at 2×, against 88.2% and 4.8% for llm-d sticky-until-saturated routing and 82.1% and 81.5% for the tuned size-interval heuristic (24k cutoff). The simulator's attainment differed from the measurement by 6.7 points on average and by at most 4.1 for Abyss. The largest difference was 36.5 points, for llm-d sticky-until-saturated routing at 2×, and the simulator ranked the policies in the measured order at every load. Calibration fitted each server's step times with a median error of 0.9% to 4.0%, and Abyss's median TTFT prediction error was 14% to 24%.<!-- /gpu --> The GPU procedure and measurements are in [scripts/gpu](scripts/gpu) and the Real GPUs section of [docs/evaluation.md](docs/evaluation.md).
 
 <!-- fairness -->The trade-off is that the longest prompts (over 64k tokens, 3% of the conversation trace) meet their targets 4% of the time under Abyss at the reference rate, against 26% for llm-d sticky-until-saturated routing.<!-- /fairness --> The `X-Abyss-Weight` request header sets $w_j$ and lets operators protect such requests. The full method, tuned baselines, ablations, robustness to model error and limitations are in [docs/evaluation.md](docs/evaluation.md).
 
@@ -200,7 +202,7 @@ Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3
 
 ## Limitations
 
-- Results come from simulation. The engine and step-time models follow vLLM V1 scheduling and published accelerator specifications; the procedure in `scripts/gpu/` for validating them on GPUs has not yet been run.
+- <!-- gpu-limit -->The main results come from a simulator. One GPU configuration checks it with 5 policies at 2 loads on one trace window, where Abyss's simulated attainment was within 4.1 points of the measurement and the largest difference was 36.5 points, for llm-d sticky-until-saturated routing at 2×. Larger models, larger fleets and the other workloads have not been run on GPUs.<!-- /gpu-limit -->
 - <!-- structural -->Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -1.5 to +0.5 points. Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.<!-- /structural -->
 - Baselines are reimplementations from public documentation, evaluated with default and held-out tuned parameters.
 - The objective counts requests, which favors short requests over long ones, as the per-length tables in the evaluation show.
