@@ -26,13 +26,14 @@ COLORS = {
     "abyss": "#b87a00",
     "round-robin": "#d85a8c",
     "llm-d-predicted": "#008300",
+    "llm-d-sticky": "#0f7c8c",
     "abyss-selfish": "#6250d6",
     "preble": "#e34948",
     "sita": "#a3478f",
 }
 HEUR = "#a3478f"
 OTHER = "#9aa5b8"
-EXISTING = ["llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "round-robin", "least-request", "chwbl"]
+EXISTING = ["llm-d-predicted", "llm-d-sticky", "llm-d", "dynamo", "sglang", "preble", "round-robin", "least-request", "chwbl"]
 HEURISTIC = ["sita", "least-work"]
 LABELS = {
     "abyss": "Abyss",
@@ -44,11 +45,12 @@ LABELS = {
     "least-request": "Least request",
     "chwbl": "Bounded-load hashing",
     "llm-d-predicted": "llm-d predicted latency",
+    "llm-d-sticky": "llm-d sticky until saturated",
     "preble": "Preble-style",
     "sita": "Size-interval",
     "least-work": "Least work",
 }
-ORDER = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d", "dynamo", "sglang", "preble", "sita"]
+ORDER = ["abyss", "abyss-selfish", "llm-d-predicted", "llm-d-sticky", "llm-d", "dynamo", "sglang", "preble", "sita"]
 TITLES = {
     "conversation-70b": "Conversation trace, Llama 3.1 70B",
     "toolagent-70b": "Tool and agent trace, Llama 3.1 70B",
@@ -227,7 +229,7 @@ def tuned():
     fig, axes = plt.subplots(1, len(names), figsize=(4.4 * len(names), 3.3), squeeze=False)
     groups = [
         ("Abyss", ["abyss"], COLORS["abyss"]),
-        ("Best production router, default or tuned", ["llm-d", "dynamo", "sglang", "chwbl"], "#2a78d6"),
+        ("Best production router, default or tuned", ["llm-d", "llm-d-sticky", "dynamo", "sglang", "chwbl"], "#2a78d6"),
         ("Best research baseline", ["preble", "llm-d-predicted"], OTHER),
         ("Size-interval or least work, default or tuned", HEURISTIC, HEUR),
     ]

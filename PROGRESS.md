@@ -25,7 +25,8 @@ Updated on 2026-12-15.
 | 8 | R2 rerun with more seeds (#56) | Rishi | R1, S3, S4 | Done | Good: paired 95% intervals show ties on conversation (+1.2) and toolagent (-0.8), Abyss ahead on agent-8b (+6.6) and behind on mixed-hetero (-9.3). Figures, README and the #55 wordings fixed after review. Follow-up: `scripts/plot.py` leaves `llm-d-sticky` out of the attainment and tuned figures; adds the `abyss-pool` tuning family; 10 seeds on generated workloads, 3 windows on traces (D20) |
 | 9 | W2 baseline and limitation text (#57) | Vidhi | W1, S1 | Done | Good: each baseline has a source and version; the selfish twin, with the same predictor as Abyss, meets 12% to 23% against 71% to 76%. Moderate: the llm-d weighted blend leaves out its LRU scorer, now stated |
 | 10 | Checkpoint: POMACS on 2027-01-11 or a later deadline (2026-12-28, D15) | Both | S1 to S4, R2 | Not started | Decision |
-| 11 | W3 final check and arXiv (2026-12-30) | Vidhi | W2, S2, R2 | Ready | |
+| 10 | P1 figure fix and paper rebuild | Rishi | W2 | In review | Good: the figures now count `llm-d-sticky`; the best production router at 0.75× on the conversation trace reads 64.9%, matching the table, not about 54% |
+| 11 | W3 final check and arXiv (2026-12-30) | Vidhi | W2, S2, R2, P1 | Blocked | |
 | 12 | G3 and G4 GPU runs with January credit | Rishi, Vidhi | G1, G2 | Optional | |
 | 13 | POMACS abstract (2027-01-04) | Rishi | W3 | Not started | |
 | 14 | W4 POMACS paper (2027-01-11) | Rishi | W3 | Not started | |
