@@ -6,7 +6,7 @@ The results in this repository come from the simulator. These scripts replay a p
 2. How close is the simulator's prediction of each policy's attainment to the measured value, for the same requests, servers and objectives?
 3. How accurate are Abyss's per-request TTFT and TPOT predictions against real servers?
 
-The procedure has been run end to end against emulated servers (`DRY_RUN=1`) but not yet on GPUs.
+The procedure has run end to end against emulated servers (`DRY_RUN=1`) and on four H200 GPUs on Modal. That run's measurements are in `results/gpu/`, and the Real GPUs section of [docs/evaluation.md](../../docs/evaluation.md) summarizes them.
 
 ## What you need
 
@@ -52,7 +52,7 @@ All scripts read `env.sh`; override any value in the environment.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GPUS`, `TP` | 4, 1 | GPUs used and GPUs per server |
-| `MODEL`, `MODEL_KEY`, `HARDWARE` | `meta-llama/Llama-3.1-8B-Instruct`, `llama-3.1-8b`, `h100` | Served model and the starting point of Abyss's performance model |
+| `MODEL`, `MODEL_KEY`, `HARDWARE` | `meta-llama/Llama-3.1-8B-Instruct`, `llama-3.1-8b`, detected | Served model and the starting point of Abyss's performance model. `HARDWARE` comes from `nvidia-smi` (`h200`, `a100`, otherwise `h100`) unless set |
 | `MAX_LEN`, `MAX_SEQS`, `CHUNK` | 131072, 256, 8192 | vLLM `--max-model-len`, `--max-num-seqs` and `--max-num-batched-tokens`; the twins and the simulator use the same values |
 | `PRESET`, `DURATION` | `conversation-70b`, 600 | Trace (the Mooncake conversation trace) and seconds of it replayed; the preset's own fleet is replaced by the servers above |
 | `SCALES` | `1 2` | Arrival rate multipliers; 1 is the trace's own rate, 2.9 requests per second |
@@ -74,7 +74,7 @@ The run therefore tests whether the simulator's ordering holds on real servers, 
 
 ## Running on Modal
 
-`modal_run.py` runs `run-all.sh` in a Modal container with four GPUs and stores `results/gpu` in a Modal volume, so an interrupted run resumes where it stopped. It has not been run yet.
+`modal_run.py` runs `run-all.sh` in a Modal container with four GPUs and stores `results/gpu` in a Modal volume, so an interrupted run resumes where it stopped. `run-all.sh` writes the GPU name, model, trace and window length to `meta.json` in the output folder.
 
 ```sh
 pip install modal
@@ -93,7 +93,14 @@ Every launch stops after `--hours` (default 2) and is never retried. Pass `--pol
 | Defaults | 22 | about 4 hours | about 16 |
 | Four policies, both loads | 8 | about 1.7 hours | about 7 |
 
-The estimates assume about 10 minutes per policy and load and 20 minutes of startup and calibration; the procedure has not run on GPUs, so treat them as approximate.
+The estimates assume about 10 minutes per policy and load and 20 minutes of startup and calibration. The first GPU run, two policies at both loads, took about one hour.
+
+Notes from the first run:
+
+- Modal may run a request for `H100` on H200 GPUs. Include `abyss` in every launch so each comparison stays on one GPU type, and check `meta.json`.
+- On Windows, install the Modal client in a virtual environment and set `MODAL_CONFIG_PATH` to keep its token where you want it. In Git Bash, set `MSYS_NO_PATHCONV=1` before `modal volume get abyss-results / <dir>`, or `/` becomes a Windows path.
+- The image pins its Python packages to the vLLM 0.10.1.1 release date. Without the pin, pip installs a `transformers` release that vLLM 0.10.1.1 cannot load.
+- A launch of four GPUs cost about $13 per hour of run time.
 
 ## Reading the output
 
