@@ -7,6 +7,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "results")
 
 PRESETS = ["conversation-70b", "toolagent-70b", "agent-8b", "mixed-hetero"]
+TRACES = {"conversation-70b", "toolagent-70b"}
+T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
 TITLES = {
     "conversation-70b": "Mooncake conversation trace, Llama 3.1 70B",
     "toolagent-70b": "Mooncake tool and agent trace, Llama 3.1 70B",
@@ -221,6 +223,51 @@ def gap_phrase(diff, where):
     return f"{'ahead' if diff > 0 else 'behind'} by {pts_(diff)} {'point' if round(abs(100 * diff)) == 1 else 'points'} on {where}"
 
 
+def num(n):
+    return {1: "one", 2: "two", 3: "three", 9: "nine", 10: "ten"}.get(n, str(n))
+
+
+# Run counts as words: (trace windows, generator seeds).
+def run_counts(D, held=False):
+    def n(ps):
+        v = {len(D.tuned[p]["evaluation_seeds"]) if held else D.main[p]["seeds"] for p in ps if p in D.main and (not held or p in D.tuned)}
+        return num(max(v)) if v else "no"
+    return n([p for p in PRESETS if p in TRACES]), n([p for p in PRESETS if p not in TRACES])
+
+
+# Paired 95% t interval of a minus b over the held-out seeds.
+def paired_ci(D, preset, a, b, s):
+    by = {}
+    for r in D.tuned[preset]["evaluation"]["runs"]:
+        if abs(r["scale"] - s) < 1e-9 and r["policy"] in (a, b):
+            by.setdefault(r["seed"], {})[r["policy"]] = r["result"]["summary"]["slo_attainment"]
+    x = [v[a] - v[b] for v in by.values() if a in v and b in v]
+    if len(x) < 2:
+        return None
+    m = statistics.mean(x)
+    h = T95[len(x) - 1] * statistics.stdev(x) / len(x) ** 0.5
+    return m, m - h, m + h
+
+
+def heur_ci(D, p):
+    h = D.headline(p)
+    return paired_ci(D, p, "abyss", h["heuristic"]["policy"], h["scale"])
+
+
+# ahead, level or behind the heuristic; level when the interval includes zero.
+def heur_verdict(D, p):
+    h = D.headline(p)
+    g = h["abyss"]["attainment"] - h["heuristic"]["attainment"]
+    c = heur_ci(D, p)
+    if abs(g) <= 0.005 or (c and c[1] <= 0 <= c[2]):
+        return "level"
+    return "ahead" if g > 0 else "behind"
+
+
+def ci_text(c):
+    return f"{100 * c[0]:+.1f} ({100 * c[1]:+.1f} to {100 * c[2]:+.1f})" if c else ""
+
+
 def join(parts):
     if len(parts) <= 1:
         return "".join(parts)
@@ -364,7 +411,7 @@ def fleet_text(fleet):
 
 
 def headline_table(D):
-    rows = ["| Workload | Fleet | Abyss | Best existing router | Size-interval heuristic | Abyss, by prompt tokens | Heuristic, by prompt tokens |", "|---|---|---|---|---|---|---|"]
+    rows = ["| Workload | Fleet | Abyss | Best existing router | Size-interval heuristic | Abyss minus heuristic (95% CI) | Abyss, by prompt tokens | Heuristic, by prompt tokens |", "|---|---|---|---|---|---|---|---|"]
     for p in PRESETS:
         if p not in D.tuned or p not in D.main:
             continue
@@ -373,7 +420,7 @@ def headline_table(D):
         top = max(g["attainment"], e["attainment"], x["attainment"])
         ttop = max(g["token_weighted_attainment"], x["token_weighted_attainment"])
         b = lambda v, m: f"**{pct(v)}**" if abs(v - m) < 1e-12 else pct(v)
-        rows.append(f"| {TITLES[p]} | {fleet_text(D.main[p]['fleet'])} | {b(g['attainment'], top)} | {b(e['attainment'], top)} ({label(e['policy'])}) | {b(x['attainment'], top)} ({heur_label(x['policy'])}) | {b(g['token_weighted_attainment'], ttop)} | {b(x['token_weighted_attainment'], ttop)} |")
+        rows.append(f"| {TITLES[p]} | {fleet_text(D.main[p]['fleet'])} | {b(g['attainment'], top)} | {b(e['attainment'], top)} ({label(e['policy'])}) | {b(x['attainment'], top)} ({heur_label(x['policy'])}) | {ci_text(heur_ci(D, p))} | {b(g['token_weighted_attainment'], ttop)} | {b(x['token_weighted_attainment'], ttop)} |")
     return "\n".join(rows)
 
 
@@ -393,13 +440,15 @@ def headline_sentence(D):
         h = D.headline(p)
         n += 1
         ex.append(h["abyss"]["attainment"] - h["existing"]["attainment"])
-        hx.append(gap_phrase(h["abyss"]["attainment"] - h["heuristic"]["attainment"], INLINE[p]))
+        g = h["abyss"]["attainment"] - h["heuristic"]["attainment"]
+        hx.append(f"level on {INLINE[p]} ({100 * g:+.1f} points)" if heur_verdict(D, p) == "level" and abs(g) > 0.005 else gap_phrase(g, INLINE[p]))
         if h["abyss"]["token_weighted_attainment"] - h["heuristic"]["token_weighted_attainment"] > 0.005:
             tw.append(INLINE[p])
     words = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four"}
     lead = (f"Abyss is ahead by {pts_(min(ex))} to {pts_(max(ex))} points" if min(ex) > 0 else f"the difference ranges from {100 * min(ex):+.0f} to {100 * max(ex):+.0f} points")
     return (f"Against the best existing router on each workload, {lead} at the reference rate. "
             f"The strongest alternative is the size-interval heuristic, which sends every prompt above a length cutoff to dedicated replicas: Abyss is {join(hx)}. "
+            f"Level means the paired 95% interval over the {run_counts(D, True)[0]} held-out windows of each trace or {run_counts(D, True)[1]} held-out seeds of each synthetic workload includes zero. "
             f"The heuristic gives up on nearly every prompt above its cutoff; weighted by prompt tokens, Abyss is ahead of it on {words.get(len(tw), len(tw))} of {words.get(n, n)} workloads"
             + (f" ({join(tw)})." if 0 < len(tw) < n else "."))
 
@@ -427,9 +476,38 @@ def hybrid_rows(D, s):
         pts = D.hybrid[p]["points"]
         tuned = D.choice(p, "sita") or "sita"
         pooled = tuned.replace("sita", "abyss-pool", 1)
+        own = D.choice(p, "abyss-pool")
         out.append({"preset": p, "abyss": at(pts, "abyss", s), "pool": at(pts, "abyss-pool", s), "pool_tuned": at(pts, pooled, s),
-                    "sita": at(pts, "sita", s), "sita_tuned": at(pts, tuned, s), "tuned": tuned})
+                    "sita": at(pts, "sita", s), "sita_tuned": at(pts, tuned, s), "tuned": tuned,
+                    "own": own, "pool_own": at(pts, own, s) if own else None})
     return out
+
+
+# Abyss in pools with its own tuned cutoff against the tuned heuristic, held out.
+def own_pool_rows(D):
+    out = []
+    for p in PRESETS:
+        own, sita = D.choice(p, "abyss-pool"), D.choice(p, "sita")
+        if p not in D.tuned or not own or not sita:
+            continue
+        for s in D.tuned[p]["scales"]:
+            c = paired_ci(D, p, own, sita, s)
+            if c:
+                out.append({"preset": p, "scale": s, "own": own, "ci": c, "verdict": "ahead" if c[1] > 0 else "behind" if c[2] < 0 else "level"})
+    return out
+
+
+def own_pool_sentence(D):
+    rows = own_pool_rows(D)
+    if not rows:
+        return ""
+    n = {v: [r for r in rows if r["verdict"] == v] for v in ["ahead", "level", "behind"]}
+    cut = join(sorted({f"{label(r['own']).split('(')[1].split(' cutoff')[0]} on {INLINE[r['preset']]}" for r in rows}))
+    out = (f"Tuned on the same window as the baselines, Abyss in size pools picks its own cutoff ({cut}). On the held-out data it beats the tuned size-interval heuristic in "
+           f"{len(n['ahead'])} of {len(rows)} combinations of workload and load, with a paired 95% interval above zero, ties in {len(n['level'])}")
+    if n["behind"]:
+        out += " and trails in " + str(len(n["behind"])) + " (" + join([f"{INLINE[r['preset']]} at {r['scale']:g}×, {100 * r['ci'][0]:+.1f} points" for r in n["behind"]]) + ")"
+    return out + "."
 
 
 def hybrid_summary(D):
@@ -476,16 +554,16 @@ def hybrid_sentence(D):
         out += f" and trails {join(behind)}"
     p, tune, held = h["drop"]
     return (out + f". The cutoff remains the weak point: the size-interval setting tuned on one window of {INLINE[p]} meets both objectives for {pct(tune, 0)} of requests there "
-            f"and for {pct(held, 0)} on the held-out windows.")
+            f"and for {pct(held, 0)} on the held-out windows. " + own_pool_sentence(D)).rstrip()
 
 
 def md_hybrid(D):
-    out = ["| Workload | Load | Abyss | Abyss in pools, default | Abyss in pools, tuned cutoff | Size-interval, default | Size-interval, tuned |", "|---|---|---|---|---|---|---|"]
+    out = ["| Workload | Load | Abyss | Abyss in pools, default | Abyss in pools, heuristic's tuned cutoff | Abyss in pools, own tuned cutoff | Size-interval, default | Size-interval, tuned |", "|---|---|---|---|---|---|---|---|"]
     for s in scales(next(iter(D.hybrid.values()))["points"]):
         for r in hybrid_rows(D, s):
-            vals = [r["abyss"], r["pool"], r["pool_tuned"], r["sita"], r["sita_tuned"]]
-            top = max(v["attainment"] for v in vals)
-            cells = [f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
+            vals = [r["abyss"], r["pool"], r["pool_tuned"], r["pool_own"], r["sita"], r["sita_tuned"]]
+            top = max(v["attainment"] for v in vals if v)
+            cells = ["" if not v else f"**{pct(v['attainment'])}**" if abs(v["attainment"] - top) < 1e-12 else pct(v["attainment"]) for v in vals]
             out.append(f"| {SHORT[r['preset']]} | {s:g}× | " + " | ".join(cells) + " |")
     return "\n".join(out)
 
@@ -892,13 +970,17 @@ def gpu_hardware_note(D):
     return " ".join(notes)
 
 
+def gpu_names(D):
+    return join(sorted({gpu_name(g) for g in D.gpu.values()}))
+
+
 def gpu_limit(D):
     if not D.gpu:
         return "Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so."
     rows = gpu_rows(D)
     n = len({r["policy"] for r in rows})
     ab, w, _ = gpu_error(rows)
-    return (f"Simulation: the main results come from a simulator. One GPU configuration checks it with {n} {'policy' if n == 1 else 'policies'} at {len({r['scale'] for r in rows})} loads on one trace window, "
+    return (f"Simulation: the main results come from a simulator. Four-GPU {gpu_names(D)} runs of one model check it with {n} {'policy' if n == 1 else 'policies'} at {len({r['scale'] for r in rows})} loads on one trace window, "
             f"where Abyss's simulated attainment was within {100 * ab:.1f} points of the measurement and the largest difference was {100 * abs(w['attainment'] - w['sim']):.1f} points, for {gpu_phrase(w['policy'])} at {w['scale']:g}×. Larger models, larger fleets and the other workloads have not been run on GPUs.")
 
 
@@ -1000,7 +1082,7 @@ def md_main_tables(D):
         pts = d["points"]
         sc = scales(pts)
         out.append(f"### {TITLES[p]}\n")
-        out.append("Share of requests meeting both latency targets, mean ± standard deviation over three runs, default parameters for every baseline.\n")
+        out.append(f"Share of requests meeting both latency targets, mean ± standard deviation over {num(d['seeds'])} runs, default parameters for every baseline.\n")
         out.append("| Policy | " + " | ".join(f"{s:g}× ({at(pts, 'abyss', s)['rate']:.2f} req/s)" for s in sc) + " |")
         out.append("|---|" + "---|" * len(sc))
         for pol in ORDER:
@@ -1284,7 +1366,7 @@ def write_evaluation(D):
         "",
         "Loads are multiples of a reference rate. For the Mooncake traces it is the trace's own arrival rate replayed on the fleet in the table below; the fleet size is a choice of this evaluation, not the size of the fleet that served the trace. For the synthetic workloads it is the generator rate set in the preset. At the reference rate the existing routers already miss most objectives on every workload, so the evaluation also reports the load each policy sustains at a fixed attainment.",
         "",
-        "Each configuration runs on three independent inputs: three disjoint 20-minute windows of each Mooncake trace, or three generator seeds for synthetic workloads, each with its own noise seed. Attainment is the fraction of all arriving requests that complete within both objectives. Token-weighted attainment weights each request by its prompt length. Goodput counts requests meeting both objectives per second.",
+        f"Each configuration runs on independent inputs: {run_counts(D)[0]} disjoint 20-minute windows of each Mooncake trace, or {run_counts(D)[1]} generator seeds for synthetic workloads, each with its own noise seed. Attainment is the fraction of all arriving requests that complete within both objectives. Token-weighted attainment weights each request by its prompt length. Goodput counts requests meeting both objectives per second.",
         "",
         "## Workloads",
         "",
@@ -1346,7 +1428,7 @@ def write_evaluation(D):
         "",
         "## Baselines tuned on held-out data",
         "",
-        f"Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed ({counts.get('llm-d', 0)} settings for the llm-d weighted blend, {counts.get('llm-d-sticky', 0)} for llm-d sticky until saturated, {counts.get('sglang', 0)} for SGLang, {counts.get('dynamo', 0)} for Dynamo, {counts.get('chwbl', 0)} for bounded-load hashing and {counts.get('sita', 0)} for the size-interval heuristic), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other two windows or seeds. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.",
+        f"Default parameters can be unfair to a baseline. For each workload, every family's parameters were grid searched on one trace window or seed ({counts.get('llm-d', 0)} settings for the llm-d weighted blend, {counts.get('llm-d-sticky', 0)} for llm-d sticky until saturated, {counts.get('sglang', 0)} for SGLang, {counts.get('dynamo', 0)} for Dynamo, {counts.get('chwbl', 0)} for bounded-load hashing, {counts.get('sita', 0)} for the size-interval heuristic and {counts.get('abyss-pool', 0)} for Abyss in size pools), choosing the setting with the highest mean attainment across the two load levels. All policies were then evaluated on the other {run_counts(D, True)[0]} windows or {run_counts(D, True)[1]} seeds, and differences from the heuristic carry paired 95% intervals over them. The tables report, per family, whichever of default and tuned did better on the held-out data, which favors the baselines.",
         "",
         headline_sentence(D),
         "",
@@ -1478,7 +1560,7 @@ def write_evaluation(D):
         "- Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows. The 1.75 s cap in the cache cost was chosen on the coding agent sessions.",
         "- Request-count objective: optimizing the number of requests that meet their objectives favors short requests, as the length tables show.",
         "- Prompt identity in the gateway: hashing rendered prompt bytes instead of tokens is approximate and affects every cache-aware policy.",
-        "- Cutoff dependence: Abyss in size pools inherits the heuristic's cutoff, and no single policy here leads on every workload.",
+        "- Cutoff dependence: Abyss in size pools needs a cutoff tuned per workload, and no single policy here leads on every workload.",
         "- Tail latency under overload: Abyss concentrates the cost of overload on few requests, which reach the client abandonment limit.",
         "",
     ]
