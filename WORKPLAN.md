@@ -244,14 +244,14 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | R1 | Full results rerun | Rishi | Vidhi | C1, C2 | `rerun-3` | Merged | #47 |
 | G1 | GPU run: Abyss and Dynamo | Rishi | none | C1 | none | Done | #48 |
 | G2 | GPU run: Abyss, tuned size-interval, `llm-d-sticky` | Vidhi | Rishi | C1, C2 | `gpu-run-g2` | Done | #53 |
-| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In progress | |
+| W1 | GPU section in report and paper | Rishi | Vidhi | R1, G1, G2 | `writeup-gpu` | In review | #55 |
 | S1 | Size-interval diagnosis | Vidhi | Rishi | none | `sita-diagnosis` | Merged | #49 |
 | S2 | Pricing argument for size separation | Rishi | Vidhi | S1 | `sita-theory` | Merged | #51 |
 | S3 | Traffic-shift experiment | Vidhi | Rishi | none | `traffic-shift` | Merged | #54 |
 | S4 | Self-tuning `abyss-pool` | Rishi | Vidhi | none | `abyss-pool-auto` | Merged | #50 |
 | S5 | Comparison with PARK | Rishi | Vidhi | none | `park-comparison` | Merged | #52 |
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
-| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Ready | |
+| R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | In progress | |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
 | W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Blocked | |
 | W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
@@ -565,6 +565,9 @@ The Starter plan includes $30 of credit per month per account. Do not create ext
 | D6 | 2026-12-09 | C1 and C2 proposed for Vidhi | She diagnosed C1; C2 sits next to her baseline work. Needs her confirmation |
 | D7 | 2026-12-08 | Final numbers from Rishi's machine | Cross-machine floating-point differences up to about 1 point |
 | D8 | 2026-11-02 | Four commits with a co-author trailer stay as a known exception | No history rewrite |
+| D9 | 2026-12-09 | Start W1 before R1, G1 and G2, on `writeup-gpu` | The report code reads every `results/gpu*/` folder, so later runs appear without code changes; only the regenerated docs wait for R1 |
+| D10 | 2026-12-09 | `env.sh` sets `HARDWARE` from `nvidia-smi`, and `run-all.sh` writes `meta.json` | GPU run 1 started from the H100 model on H200s, and calibration hit its bandwidth bound; G1 and G2 start from the right model and record the GPU |
+| D11 | 2026-12-09 | Commit the `ttft-scale` sensitivity files on `writeup-gpu` before R1 | The paper needs exact numbers for the TTFT objective weakness now; the files come from current `main` code, and R1 regenerates them after C1 |
 | D12 | 2026-12-11 | Accept C1 on its 10-seed results; the cache cost cap of 1.75 s is a constant tuned on agent-8b, and W2 states it | With 3 seeds, mixed-hetero at 0.75× (-2.3) and agent-8b at 4× objective, 1× load (0.1 below size-interval) sit inside seed noise of 3 to 5 points; with 10 seeds both pass |
 | D13 | 2026-12-11 | Freeze `abyss` after C1; improvements go into new policy names | G1 and G2 measure `abyss` on GPUs, and a later change would leave those runs measuring code the paper does not describe |
 | D14 | 2026-12-11 | S1, S3 and G4 proposed for Vidhi; S2, S4 and R2 for Rishi | Vidhi diagnosed C1; R2 must run on Rishi's machine (D7). Needs Vidhi's confirmation |

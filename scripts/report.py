@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import statistics
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "results")
@@ -105,6 +106,9 @@ TTFT_SCALES = [1, 2, 4, 8]
 TRANSFER = [("12.5", "100 Gb/s network"), ("50", "400 Gb/s per GPU, the default"), ("450", "NVLink inside one node")]
 STAGES = [("prefill", "Arrival to end of prefill"), ("kv_transfer", "KV transfer"), ("decode_wait", "Wait for a decode slot")]
 TARGETS = [0.8, 0.7]
+GPU_SKIP = {"gpu-dry-run", "gpu-heldout"}
+MODEL_NAMES = {"llama-3.1-8b": "Llama 3.1 8B", "meta-llama/Llama-3.1-8B-Instruct": "Llama 3.1 8B Instruct"}
+TRACE_NAMES = {"conversation-70b": "the Mooncake conversation trace", "toolagent-70b": "the Mooncake tool and agent trace"}
 
 
 def load(path):
@@ -256,6 +260,17 @@ class Data:
         self.sep = load("separation.json") if exists("separation.json") else None
         cal = sorted(os.listdir(os.path.join(RES, "calibration"))) if os.path.isdir(os.path.join(RES, "calibration")) else []
         self.calib = load(os.path.join("calibration", cal[0])) if cal else None
+        self.gpu = {}
+        for d in sorted(os.listdir(RES)):
+            if not d.startswith("gpu") or d in GPU_SKIP or not exists(os.path.join(d, "summary.json")):
+                continue
+            files = sorted(os.listdir(os.path.join(RES, d)))
+            self.gpu[d] = {
+                "summary": load(os.path.join(d, "summary.json")),
+                "gateway": load(os.path.join(d, "gateway.json")),
+                "meta": load(os.path.join(d, "meta.json")) if "meta.json" in files else {},
+                "calib": [load(os.path.join(d, f)) for f in files if f.startswith("calibration-")],
+            }
 
     def run(self, preset, policy, scale, seed=0):
         for r in self.main[preset]["runs"]:
@@ -721,6 +736,153 @@ def calibration_sentence(D):
     return f"Against an emulated server configured 30% slower than its model, calibration reduced the median timing error from {pct(c['default_median_abs_rel_error'], 0)} to {pct(c['median_abs_rel_error'])}."
 
 
+def gpu_name(g):
+    return g["meta"].get("gpu", "unknown").replace("NVIDIA ", "").split()[0]
+
+
+def gpu_rows(D):
+    rows = []
+    for d, g in D.gpu.items():
+        for s, v in sorted(g["summary"].items(), key=lambda kv: float(kv[0])):
+            rows += sorted(({"run": d, "gpu": gpu_name(g), "scale": float(s), **r, "file": r["policy"], "policy": gpu_spec(r["policy"])} for r in v["runs"]), key=lambda r: r["policy"] != "abyss")
+    return rows
+
+
+# Run files name tuned policies like sita_24576_1.
+def gpu_spec(name):
+    return re.sub(r"^([a-z-]+)_(\d+)_(\d+)$", r"\1:\2,\3", name)
+
+
+def gpu_phrase(p):
+    return phrase(p) if ":" not in p else "the tuned " + PHRASE.get(family(p), family(p)).removeprefix("the ") + f" ({int(p.split(':')[1].split(',')[0]) // 1024}k cutoff)"
+
+
+def gpu_error(rows):
+    ab = [abs(r["attainment"] - r["sim"]) for r in rows if r["policy"] == "abyss"]
+    w = max(rows, key=lambda r: abs(r["attainment"] - r["sim"]))
+    groups = {(r["run"], r["scale"]) for r in rows}
+    order = all(sorted((r for r in rows if (r["run"], r["scale"]) == k), key=lambda r: -r["attainment"]) == sorted((r for r in rows if (r["run"], r["scale"]) == k), key=lambda r: -r["sim"]) for k in groups)
+    return max(ab) if ab else 0, w, order
+
+
+def gpu_setup(D):
+    g = next(iter(D.gpu.values()))
+    gw, m = g["gateway"], g["meta"]
+    slo = gw["slo"]
+    model = MODEL_NAMES.get(m.get("model", gw["backends"][0]["model"]), gw["backends"][0]["model"])
+    trace = TRACE_NAMES.get(m.get("preset", ""), "a production trace")
+    gpus = join(sorted({f"{len(x['gateway']['backends'])} {gpu_name(x)} GPUs" for x in D.gpu.values()}))
+    return (f"{model} on vLLM on {gpus}, one server per GPU, replaying one window of {trace} through the Abyss gateway. "
+            f"Objectives: TTFT within {slo['ttft_base_s']:g} s plus {slo['ttft_per_ktok_s']:g} s per 1k prompt tokens and TPOT within {1000 * slo['tpot_s']:.0f} ms. "
+            "The servers restart before every policy so each starts with an empty prefix cache. The simulated attainment comes from `abyss bench` on the same requests, servers and objectives, with each server's model calibrated on that server.")
+
+
+def gpu_sentence(D):
+    rows = gpu_rows(D)
+    if not rows:
+        return ""
+    clauses = []
+    for d in D.gpu:
+        here = [r for r in rows if r["run"] == d]
+        mine = [r for r in here if r["policy"] == "abyss"]
+        others = list(dict.fromkeys(r["policy"] for r in here if r["policy"] != "abyss"))
+        if mine and others:
+            vs = [join([pct(r["attainment"]) for r in here if r["policy"] == p]) + " for " + gpu_phrase(p) for p in others]
+            own = [f"{pct(r['attainment'])}{' of requests' if i == 0 else ''} at {r['scale']:g}×" for i, r in enumerate(mine)]
+            clauses.append(join(own) + ", against " + join(vs))
+    diffs = [abs(r["attainment"] - r["sim"]) for r in rows]
+    ab = [r["attainment"] - r["sim"] for r in rows if r["policy"] == "abyss"]
+    ot = [r["attainment"] - r["sim"] for r in rows if r["policy"] != "abyss"]
+    errs = [r["ttft_pred_error"] for r in rows if r["policy"] == "abyss"]
+    fits = [c["median_abs_rel_error"] for g in D.gpu.values() for c in g["calib"]]
+    nth = ["", "; in a second launch, for ", "; in a third launch, for ", "; in a fourth launch, for "]
+    out = ("On real GPUs, Abyss met both objectives for " + "".join(nth[i] + c for i, c in enumerate(clauses)) + ". "
+           f"The simulator's attainment differed from the measurement by {100 * sum(diffs) / len(diffs):.1f} points on average and by at most {100 * gpu_error(rows)[0]:.1f} for Abyss. "
+           f"The largest difference was {100 * abs(gpu_error(rows)[1]['attainment'] - gpu_error(rows)[1]['sim']):.1f} points, for {gpu_phrase(gpu_error(rows)[1]['policy'])} at {gpu_error(rows)[1]['scale']:g}×"
+           + (", and the simulator ranked the policies in the measured order at every load." if gpu_error(rows)[2] else "."))
+    if ab and ot and min(ab) >= 0 and max(ot) <= 0:
+        out += " It underestimated Abyss and overestimated every other policy, so it did not inflate Abyss's lead."
+    if fits:
+        out += f" Calibration fitted each server's step times with a median error of {pct(min(fits))} to {pct(max(fits))}"
+        out += f", and Abyss's median TTFT prediction error was {pct(min(errs), 0)} to {pct(max(errs), 0)}." if errs else "."
+    return out
+
+
+def gpu_requests(D, d, policy, scale):
+    path = os.path.join(RES, d, "runs", f"{policy}_x{scale:g}.requests.jsonl")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def gpu_servers(R, slo):
+    out = {}
+    for b in sorted({r["backend"] for r in R}):
+        S = [r for r in R if r["backend"] == b]
+        done = [r for r in S if r["ok"] and r["tpot"]]
+        out[b] = {"n": len(S), "prompt": statistics.median(r["input"] for r in S), "good": sum(r["good"] for r in S) / len(S),
+                  "tpot": statistics.median(r["tpot"] for r in done) if done else 0, "long": sum(r["input"] > 16384 for r in S)}
+    return out
+
+
+def gpu_servers_sentence(D):
+    rows = gpu_rows(D)
+    if not rows:
+        return ""
+    d, top = rows[0]["run"], max(r["scale"] for r in rows if r["run"] == rows[0]["run"])
+    slo = D.gpu[d]["gateway"]["slo"]
+    parts = []
+    for pol in dict.fromkeys(r["policy"] for r in rows if r["run"] == d and r["scale"] == top):
+        R = gpu_requests(D, d, next(r["file"] for r in rows if r["policy"] == pol), top)
+        if not R:
+            continue
+        sv = gpu_servers(R, slo)
+        big = max(sv, key=lambda b: sv[b]["prompt"])
+        rest = [v for b, v in sv.items() if b != big]
+        nlong = sum(v["long"] for v in sv.values())
+        tmiss = sum(1 for r in R if r["ok"] and r["output"] > 1 and r["tpot"] > slo["tpot_s"])
+        if pol == "abyss" and sv[big]["prompt"] > 2 * max(v["prompt"] for v in rest):
+            parts.append(f"Abyss sent the longest prompts to one server (median prompt {sv[big]['prompt']:,.0f} tokens against {min(v['prompt'] for v in rest):,.0f} to {max(v['prompt'] for v in rest):,.0f} on the others). "
+                         f"That server met both objectives for {pct(sv[big]['good'], 0)} of its {sv[big]['n']} requests, while the other three met them for {pct(min(v['good'] for v in rest), 0)} to {pct(max(v['good'] for v in rest), 0)} with a median TPOT of {1000 * min(v['tpot'] for v in rest):.0f} to {1000 * max(v['tpot'] for v in rest):.0f} ms.")
+        elif pol != "abyss":
+            sh = [v["long"] / nlong for v in sv.values()]
+            parts.append(f"With {gpu_phrase(pol)}, each of the {len(sv)} servers received {pct(min(sh), 0)} to {pct(max(sh), 0)} of the prompts over 16k tokens; "
+                         f"every server's median TPOT rose to {1000 * min(v['tpot'] for v in sv.values()):.0f} to {1000 * max(v['tpot'] for v in sv.values()):.0f} ms against the {1000 * slo['tpot_s']:.0f} ms objective, and {tmiss:,} of {len(R):,} requests missed it.")
+    return (f"The per-request logs at {top:g}× show where the difference comes from. " + " ".join(parts)) if parts else ""
+
+
+def gpu_hardware_note(D):
+    notes = []
+    for g in D.gpu.values():
+        hw = {b["hardware"] for b in g["gateway"]["backends"]}
+        capped = any(c["efficiency"]["bandwidth"] > 0.999 for c in g["calib"])
+        name = gpu_name(g)
+        if capped and name.lower() not in hw:
+            same = [x for x in D.gpu.values() if gpu_name(x) == name]
+            nth = ["first", "second", "third"][same.index(g)] + " " if len(same) > 1 else ""
+            notes.append(f"The {nth}{name} run started from the {join(sorted(h.upper() for h in hw))} performance model, so calibration had to absorb the faster GPU and the fitted memory-bandwidth efficiency reached its upper bound of 1.")
+    return " ".join(notes)
+
+
+def gpu_limit(D):
+    if not D.gpu:
+        return "Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so."
+    rows = gpu_rows(D)
+    n = len({r["policy"] for r in rows})
+    ab, w, _ = gpu_error(rows)
+    return (f"Simulation: the main results come from a simulator. One GPU configuration checks it with {n} {'policy' if n == 1 else 'policies'} at {len({r['scale'] for r in rows})} loads on one trace window, "
+            f"where Abyss's simulated attainment was within {100 * ab:.1f} points of the measurement and the largest difference was {100 * abs(w['attainment'] - w['sim']):.1f} points, for {gpu_phrase(w['policy'])} at {w['scale']:g}×. Larger models, larger fleets and the other workloads have not been run on GPUs.")
+
+
+def md_gpu(D):
+    rows = ["| GPU | Load | Policy | Measured | Simulated | Difference | TTFT p50 | TTFT p99 | TPOT p50 | TPOT p99 | Abandoned | Failed |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in gpu_rows(D):
+        rows.append(f"| {r['gpu']} | {r['scale']:g}× | {label(r['policy'])} | {pct(r['attainment'])} | {pct(r['sim'])} | {100 * (r['attainment'] - r['sim']):+.1f} | {sec(r['ttft_p50'])} | {sec(r['ttft_p99'])} | "
+                    f"{1000 * r['tpot_p50']:.1f} ms | {1000 * r['tpot_p99']:.0f} ms | {r['abandoned']} of {r['requests']:,} | {r['failed']} |")
+    return "\n".join(rows)
+
+
 def structural_limit(D):
     rows = struct_rows(D)
     if not rows:
@@ -745,6 +907,9 @@ def update_readme(D):
         "mismatch": mismatch_sentence(D),
         "structural": structural_limit(D),
         "calibration": calibration_sentence(D),
+        "source": "The main results come from that simulator, and a run on real GPUs checks it against measurements." if D.gpu else "All reported results come from that simulator.",
+        "gpu": gpu_sentence(D),
+        "gpu-limit": gpu_limit(D).removeprefix("Simulation: ").replace("the main results come", "The main results come"),
         "ablation": ablation_sentence(D),
         "roles": roles_sentence(D),
         "fairness": fairness_sentence(D),
@@ -1250,10 +1415,23 @@ def write_evaluation(D):
             cal_table,
             "",
         ]
+    if D.gpu:
+        lines += [
+            "## Real GPUs",
+            "",
+            gpu_setup(D) + (" " + gpu_hardware_note(D) if gpu_hardware_note(D) else ""),
+            "",
+            gpu_sentence(D),
+            "",
+            md_gpu(D),
+            "",
+            "Abandoned requests count as misses. TTFT and TPOT percentiles cover completed requests. `scripts/gpu/` contains the procedure and `results/gpu*/` the measurements, including every request.",
+            "",
+        ] + ([gpu_servers_sentence(D), ""] if gpu_servers_sentence(D) else [])
     lines += [
         "## Limitations",
         "",
-        "- Simulation: the main results come from a simulator. The engine model follows vLLM V1 scheduling and the step-time model uses published accelerator specifications with assumed efficiencies, but it has not been validated against real GPUs. `scripts/gpu/` contains the procedure to do so.",
+        "- " + gpu_limit(D),
         "- Replica model: " + structural_limit(D),
         "- Reimplemented baselines: they follow public documentation and either default or held-out tuned parameters, not the original code.",
         "- Operating point and objectives: at the reference rate the existing routers miss most objectives, and the size of Abyss's lead depends on the objectives, as the sensitivity section shows.",
