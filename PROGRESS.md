@@ -1,6 +1,6 @@
 # Abyss Progress
 
-Steps in the order they happen, from the Phase 3 plan in [WORKPLAN.md](WORKPLAN.md). Steps with the same order number can run at the same time. Claude updates this file together with the Status table in `WORKPLAN.md` at every handoff.
+Steps in the order they happen, from the Phase 3 plan in [WORKPLAN.md](WORKPLAN.md). Steps with the same order number can run at the same time. Update this file together with the Status table in `WORKPLAN.md` at every handoff.
 
 Updated on 2026-12-15.
 

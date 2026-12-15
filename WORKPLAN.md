@@ -4,7 +4,7 @@ This plan covers the work left before the POMACS submission: two fixes, a full r
 
 ## Contents
 
-1. [Instructions for Claude](#1-instructions-for-claude)
+1. [Session rules](#1-session-rules)
 2. [Current state](#2-current-state)
 3. [GPU results so far](#3-gpu-results-so-far)
 4. [Goals and non-goals](#4-goals-and-non-goals)
@@ -19,9 +19,9 @@ This plan covers the work left before the POMACS submission: two fixes, a full r
 13. [GPU budget](#13-gpu-budget)
 14. [Decision log](#14-decision-log)
 
-## 1. Instructions for Claude
+## 1. Session rules
 
-Each person runs Claude Code in their own clone. Claude follows these rules in every session that touches this repository.
+Each person works in their own clone. These rules apply to every working session that touches this repository, including any coding assistant used in it.
 
 ### 1.1 At session start
 
@@ -41,7 +41,7 @@ Each person runs Claude Code in their own clone. Claude follows these rules in e
 
 ### 1.3 Handoff message format
 
-At each event, Claude updates the step's row in the Status table and the matching row in [PROGRESS.md](PROGRESS.md), including its result rating (in the same PR when one exists), then prints this block as the last thing in its reply:
+At each event, update the step's row in the Status table and the matching row in [PROGRESS.md](PROGRESS.md), including its result rating (in the same PR when one exists), then print this block as the last thing in the reply:
 
 ```text
 ==================== HANDOFF ====================
@@ -54,10 +54,10 @@ Still open:  <your own ready steps you can continue with, or "none">
 =================================================
 ```
 
-### 1.4 Commit and PR rules for Claude
+### 1.4 Commit and PR rules
 
-- Never add `Co-Authored-By: Claude`, "Generated with Claude Code", or any Claude or AI credit to commits, PR titles, PR bodies, comments or docs.
-- Never include Claude session links anywhere.
+- Never add an assistant or AI credit, co-author trailer or "generated with" line to commits, PR titles, PR bodies, comments or docs, and never name the assistant there.
+- Never include assistant session links anywhere.
 - No em dashes or en dashes in code, comments, commit messages, PR text or docs.
 - Go and TypeScript code carries no comments, or very short ones where a reader would otherwise misread the code.
 - Commit and push only when the user asks.
@@ -234,7 +234,7 @@ If C1 has no fix that passes its checks by 2026-12-14, C1 switches to its fallba
 
 ## 7. Status
 
-Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `In progress`, `In review`, `Merged`, `Done`.
+Update this table at every handoff. Status values: `Blocked`, `Ready`, `In progress`, `In review`, `Merged`, `Done`.
 
 | Step | Name | Owner | Reviewer | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|---|---|
