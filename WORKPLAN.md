@@ -253,8 +253,8 @@ Claude updates this table at every handoff. Status values: `Blocked`, `Ready`, `
 | S6 | Formal statements for S2 | Rishi | Vidhi | S2 | `sita-theory` | Merged | #51 |
 | R2 | 10-seed rerun | Rishi | Vidhi | R1, S3, S4 | `rerun-4` | Merged | #56 |
 | G4 | GPU run on a size-interval workload (optional) | Vidhi | none | R1, G2 | none | Blocked | |
-| W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Ready | |
-| W3 | Final check | Vidhi | none | W2, S2, R2 | none | Blocked | |
+| W2 | Baseline and limitation text | Vidhi | Rishi | W1, S1 | `writeup-baselines` | Merged | #57 |
+| W3 | Final check | Vidhi | none | W2, S2, R2 | none | Ready | |
 | W4 | arXiv and POMACS submission | Rishi | none | W3 | none | Blocked | |
 | G3 | GPU repeat on a second window (optional) | Rishi | none | G1, G2 | none | Blocked | |
 
