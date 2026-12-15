@@ -1399,7 +1399,7 @@ def write_evaluation(D):
         "",
         "| Policy | Source | Version or date | Difference from the source |",
         "|---|---|---|---|",
-        "| llm-d sticky until saturated | [llm-d blog, Sticky Until Saturated](https://llm-d.ai/blog/sticky-until-saturated-token-aware-routing) | 2026-08-17 | Token limit fixed at the 286,720 of the post's experiments, not recalibrated per model |",
+        "| llm-d sticky until saturated | [llm-d blog, Sticky Until Saturated](https://llm-d.ai/blog/sticky-until-saturated-token-aware-routing) | 2026-08-17 | Default token limit is the 286,720 of the post's experiments; the tuned variant searches 32,768 to 1,048,576 |",
         "| llm-d weighted blend | Weights in the [llm-d blog, Predicted-Latency Based Scheduling](https://llm-d.ai/blog/predicted-latency-based-scheduling-for-llms) | 2026-03-13 | The August post lists a fourth scorer (LRU, weight 2) that we leave out |",
         "| llm-d predicted latency | [llm-d blog, Predicted-Latency Based Scheduling](https://llm-d.ai/blog/predicted-latency-based-scheduling-for-llms) | 2026-03-13 | Abyss's replica twin replaces the XGBoost model |",
         "| Dynamo KV router | [KV Router documentation](https://docs.nvidia.com/dynamo/archive/0.5.0/components/router/README.html) | Dynamo 0.5.0 | Later releases changed the cost; the 1.5.0 documentation deprecates the overlap weight |",
