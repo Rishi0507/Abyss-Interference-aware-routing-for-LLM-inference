@@ -204,7 +204,7 @@ Parameters can be set inline, for example `llm-d:8,2,0`, `dynamo:4`, `sglang:0.3
 
 - <!-- gpu-limit -->The main results come from a simulator. One GPU configuration checks it with 5 policies at 2 loads on one trace window, where Abyss's simulated attainment was within 4.1 points of the measurement and the largest difference was 36.5 points, for llm-d sticky-until-saturated routing at 2×. Larger models, larger fleets and the other workloads have not been run on GPUs.<!-- /gpu-limit -->
 - <!-- structural -->Abyss's twin and the simulated replicas share code. On the conversation trace we tested five structural differences on the replicas only: a step budget and sequence limit the router does not know, steps that never mix prefill and decode, compute and memory time that add instead of overlapping, decode batches padded to CUDA graph sizes, and no mixing combined with additive time. They change Abyss's attainment by -1.5 to +0.5 points. Other differences from a real engine, such as speculative decoding or asynchronous scheduling, remain untested.<!-- /structural -->
-- Baselines are reimplementations from public documentation, evaluated with default and held-out tuned parameters.
+- Baselines are reimplementations from public documentation, evaluated with default and held-out tuned parameters. llm-d predicted latency uses Abyss's replica twin instead of llm-d's trained XGBoost model. Sources and versions are in [docs/evaluation.md](docs/evaluation.md#baselines).
 - The objective counts requests, which favors short requests over long ones, as the per-length tables in the evaluation show.
 - `abyss-pool` depends on the size-interval cutoff, and no single policy leads on every workload.
 
